@@ -1,0 +1,15 @@
+*.iml
+.gradle/
+/local.properties
+/.idea/
+.DS_Store
+/build/
+/app/build/
+/captures/
+.externalNativeBuild/
+.cxx/
+*.jks
+*.keystore
+!gradle/wrapper/gradle-wrapper.jar
+# Keystore tetap supaya semua APK rilis punya tanda tangan sama (update tidak bentrok)
+!app/alterlist-fixed.jks
