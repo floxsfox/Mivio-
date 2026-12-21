@@ -177,7 +177,7 @@ fun MiniPlayer(state: PlayerUiState, backdrop: BackdropState, onOpen: () -> Unit
                     .padding(start = 16.dp, end = 16.dp, bottom = 8.dp)
                     .height(3.dp)
                     .clip(RoundedCornerShape(2.dp))
-                    .background(if (Skin.isMaterial) AlterColors.Surface3 else if (Skin.isAlder) Color.White.copy(alpha = 0.10f) else Color.White.copy(alpha = 0.22f)),
+                    .background(if (Skin.isMaterial) AlterColors.Surface3 else if (Skin.isAlder || Skin.style == UiStyle.MIVIO) Color.White.copy(alpha = 0.10f) else Color.White.copy(alpha = 0.22f)),
             ) {
                 Box(
                     Modifier
@@ -186,7 +186,7 @@ fun MiniPlayer(state: PlayerUiState, backdrop: BackdropState, onOpen: () -> Unit
                         .background(
                             when {
                                 Skin.isMaterial -> Brush.horizontalGradient(listOf(AlterColors.Red, AlterColors.Red))
-                                Skin.isAlder -> Brush.horizontalGradient(listOf(AlterColors.Red, AlterColors.RedSoft))
+                                Skin.isAlder || Skin.style == UiStyle.MIVIO -> Brush.horizontalGradient(listOf(AlterColors.Red, AlterColors.RedSoft))
                                 else -> Brush.horizontalGradient(listOf(Color.White, lerp(palette.secondary, Color.White, 0.6f)))
                             },
                         ),

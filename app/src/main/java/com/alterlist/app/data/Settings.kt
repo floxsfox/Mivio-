@@ -60,12 +60,7 @@ data class AppSettingsState(
     /** Format "Unduh external": 0 = MP3, 1 = FLAC; [exportFx] = efek aplikasi ikut dibakar. */
     val exportFormat: Int = 0,
     val exportFx: Boolean = false,
-    /** Hujan di mode ambient: 0 = gerimis, 1 = sedang, 2 = deras. */
-    val rainLevel: Int = 1,
-    /** Fitur debug: hujan juga di layar kunci, dan info codec di Now Playing. */
-    val lockRain: Boolean = false,
-    /** Efek hujan di mode ambient (bisa dimatikan). */
-    val ambientRain: Boolean = true,
+    /** Fitur debug: info codec di Now Playing. */
     val audioInfo: Boolean = false,
 )
 
@@ -129,9 +124,6 @@ class AppSettings(context: Context) {
             lockStyle = prefs.getInt("lockStyle", 0).coerceIn(0, 1),
             exportFormat = prefs.getInt("exportFormat", 0).coerceIn(0, 1),
             exportFx = prefs.getBoolean("exportFx", false),
-            rainLevel = prefs.getInt("rainLevel", 1).coerceIn(0, 2),
-            lockRain = prefs.getBoolean("lockRain", false),
-            ambientRain = prefs.getBoolean("ambientRain", true),
             audioInfo = prefs.getBoolean("audioInfo", false),
             gameDetect = prefs.getString("gameDetect", GameDetect.AUTO).orEmpty().ifBlank { GameDetect.AUTO },
             gameApps = prefs.getStringSet("gameApps", emptySet())?.toSet().orEmpty(),
@@ -252,22 +244,6 @@ class AppSettings(context: Context) {
     fun setExportPrefs(flac: Boolean, fx: Boolean) {
         prefs.edit().putInt("exportFormat", if (flac) 1 else 0).putBoolean("exportFx", fx).apply()
         _state.update { it.copy(exportFormat = if (flac) 1 else 0, exportFx = fx) }
-    }
-
-    fun setRainLevel(level: Int) {
-        val v = level.coerceIn(0, 2)
-        prefs.edit().putInt("rainLevel", v).apply()
-        _state.update { it.copy(rainLevel = v) }
-    }
-
-    fun setAmbientRain(on: Boolean) {
-        prefs.edit().putBoolean("ambientRain", on).apply()
-        _state.update { it.copy(ambientRain = on) }
-    }
-
-    fun setLockRain(on: Boolean) {
-        prefs.edit().putBoolean("lockRain", on).apply()
-        _state.update { it.copy(lockRain = on) }
     }
 
     fun setAudioInfo(on: Boolean) {

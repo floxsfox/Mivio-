@@ -57,6 +57,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
 import com.alterlist.app.fx.WaveTap
+import com.alterlist.app.mochy.MochyPosterBackdrop
+import com.alterlist.app.mochy.MochyPosterFrame
+import com.alterlist.app.mochy.MochyPosterWords
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -93,6 +96,8 @@ fun NowPlayingScreen(state: PlayerUiState, onClose: () -> Unit) {
     val song = state.current
     // tampilan Now Playing (Fitur debug): 0 Klasik, 1 Layar penuh, 2 Vinyl, 3 Kaca, 4 Poster
     val npStyle = app.settings.state.collectAsState().value.debugNpStyle
+    // gaya Poster (dari Mochy): bingkai panel di layar, dibagi antara lingkaran sampul (latar) dan panel kata
+    val posterFrame = remember { MochyPosterFrame() }
     val panelDim by androidx.compose.animation.core.animateFloatAsState(if (panel == Panel.NONE) 0f else 0.5f, label = "npDim")
 
     BackHandler(enabled = panel != Panel.NONE) { panel = Panel.NONE }
@@ -137,6 +142,17 @@ fun NowPlayingScreen(state: PlayerUiState, onClose: () -> Unit) {
                             Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.35f), Color.Black.copy(alpha = 0.55f), Color.Black.copy(alpha = 0.82f))),
                         ),
                     )
+                }
+                4 -> {
+                    // Poster (kode dari Mochy): lingkaran sampul besar dari pojok kiri atas, kata-katanya di panel tengah
+                    MochyPosterBackdrop(song.thumbnail, posterFrame)
+                    // bayangan tipis di atas supaya bar atas tetap terbaca di atas sampul
+                    Box(
+                        Modifier.fillMaxWidth().height(120.dp).background(
+                            Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.40f), Color.Transparent)),
+                        ),
+                    )
+                    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = panelDim)))
                 }
                 else -> Unit
             }
@@ -190,7 +206,9 @@ fun NowPlayingScreen(state: PlayerUiState, onClose: () -> Unit) {
                 Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 24.dp - edge, vertical = 8.dp), contentAlignment = Alignment.Center) {
                     Crossfade(targetState = panel, label = "panel") { p ->
                         when (p) {
-                            Panel.NONE -> ArtworkPane(song, state.isPlaying, npStyle)
+                            Panel.NONE ->
+                                if (npStyle == 4) MochyPosterWords(song, state.positionMs, state.isPlaying, posterFrame)
+                                else ArtworkPane(song, state.isPlaying, npStyle)
                             Panel.LYRICS -> Box(Modifier.padding(horizontal = edge)) { LyricsPanel(song, state.positionMs) }
                             Panel.QUEUE -> Box(Modifier.padding(horizontal = edge)) { QueuePanel(state) }
                         }
@@ -200,7 +218,8 @@ fun NowPlayingScreen(state: PlayerUiState, onClose: () -> Unit) {
                 // judul + suka
                 val liked = lib.liked.any { it.id == song.id }
                 Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
+                    // gaya Poster menampilkan judul dan artis sendiri: baris ini disembunyikan tapi tetap memakai ruang (tombol suka tetap di kanan)
+                    Column(Modifier.weight(1f).graphicsLayer { if (npStyle == 4) alpha = 0f }) {
                         Text(song.title, style = T.hero.copy(fontSize = 22.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             SongTags(song, gap = 6.dp)

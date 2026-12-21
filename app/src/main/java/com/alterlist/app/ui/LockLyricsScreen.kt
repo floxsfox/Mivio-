@@ -112,17 +112,6 @@ fun LockLyricsScreen(onUnlock: () -> Unit, ambient: Boolean = false) {
     val smooth = rememberSmoothPosition(state.positionMs, state.isPlaying)
     val lib by app.library.data.collectAsState()
 
-    // hujan di kaca: selalu di mode ambient, dan di layar kunci bila diaktifkan di Fitur debug
-    val rainOn = (ambient && settings.ambientRain) || settings.lockRain
-    val scene by produceState<RainScene?>(null, art, rainOn, palette.primary, palette.secondary) {
-        if (!rainOn) {
-            value = null
-            return@produceState
-        }
-        delay(500) // tunggu warna palet selesai beranimasi
-        value = buildRainScene(art, palette.primary.toArgb(), palette.secondary.toArgb())
-    }
-
     val fx = rememberInfiniteTransition(label = "lockFx")
     val orb by fx.animateFloat(0f, 1f, infiniteRepeatable(tween(18000, easing = LinearEasing)), label = "orb")
 
@@ -141,13 +130,6 @@ fun LockLyricsScreen(onUnlock: () -> Unit, ambient: Boolean = false) {
             },
     ) {
         // latar penuh warna sampul (blur gambar hanya didukung Android 12+, di bawahnya cukup gradasi warna)
-        val sceneBmp = scene
-        if (rainOn && sceneBmp != null) {
-            val image = remember(sceneBmp) { sceneBmp.fog.asImageBitmap() }
-            Canvas(Modifier.fillMaxSize()) {
-                drawImage(image, dstSize = IntSize(size.width.toInt(), size.height.toInt()), filterQuality = FilterQuality.Medium)
-            }
-        } else {
         if (art != null && Build.VERSION.SDK_INT >= 31) {
             Artwork(art, Modifier.fillMaxSize().blur(70.dp).graphicsLayer { alpha = 0.6f }, RectangleShape, px = 300)
         }
@@ -159,7 +141,6 @@ fun LockLyricsScreen(onUnlock: () -> Unit, ambient: Boolean = false) {
             drawCircle(Brush.radialGradient(listOf(palette.primary.copy(alpha = 0.7f), Color.Transparent), c1, size.width * 0.40f), size.width * 0.40f, c1)
             drawCircle(Brush.radialGradient(listOf(palette.secondary.copy(alpha = 0.7f), Color.Transparent), c2, size.width * 0.45f), size.width * 0.45f, c2)
             drawRect(Color.Black.copy(alpha = 0.22f))
-        }
         }
 
         if (song == null) {
@@ -264,23 +245,6 @@ fun LockLyricsScreen(onUnlock: () -> Unit, ambient: Boolean = false) {
                     }
                     Text(if (ambient) "Geser ke atas untuk keluar" else "Geser ke atas untuk membuka", style = T.tiny, color = Color.White.copy(alpha = 0.45f), maxLines = 1)
                 }
-            }
-        }
-        // kaca berhujan menutupi semuanya (tidak menangkap sentuhan)
-        if (rainOn) RainGlassLayer(scene?.sharp, settings.rainLevel, Modifier.fillMaxSize())
-        if (ambient) {
-            // tombol cepat untuk mematikan/menyalakan hujan
-            Box(
-                Modifier
-                    .align(Alignment.TopStart)
-                    .displayCutoutPadding()
-                    .padding(start = 14.dp, top = 10.dp)
-                    .clip(RoundedCornerShape(50))
-                    .background(Color.Black.copy(alpha = 0.35f))
-                    .bounceClick { app.settings.setAmbientRain(!settings.ambientRain) }
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
-            ) {
-                Text(if (settings.ambientRain) "Hujan: nyala" else "Hujan: mati", style = T.tiny, color = Color.White.copy(alpha = 0.8f))
             }
         }
     }

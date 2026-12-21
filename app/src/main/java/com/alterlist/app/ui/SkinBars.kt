@@ -25,6 +25,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.dropShadow
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -211,7 +213,26 @@ fun MiniPlayerSurface(
     val corner = Skin.miniPlayerCorner
     val shape = RoundedCornerShape(corner)
     when (Skin.style) {
-        UiStyle.MIVIO, UiStyle.ALTERLIST, UiStyle.LIQUID -> LiquidGlass(state = backdrop, modifier = modifier, palette = palette, shape = shape, corner = corner, light = light, content = content)
+        UiStyle.MIVIO -> {
+            // pill kaca gelap dari Mochy (FrostedChromeGlass), sama dengan bar navigasi; tanpa warna sampul
+            val glassState = com.alterlist.app.mochy.LocalGlassState.current ?: androidx.compose.runtime.remember { com.alterlist.app.mochy.GlassState() }
+            Box(
+                modifier
+                    .chromeShadow(shape)
+                    .clip(shape)
+                    .chromeOutline(corner),
+            ) {
+                com.alterlist.app.mochy.FrostedChromeGlass(
+                    state = glassState,
+                    pureBlack = false,
+                    accentWash = null,
+                    modifier = Modifier.matchParentSize(),
+                    surface = com.alterlist.app.mochy.ChromeSurface.MiniPlayer,
+                )
+                content()
+            }
+        }
+        UiStyle.ALTERLIST, UiStyle.LIQUID -> LiquidGlass(state = backdrop, modifier = modifier, palette = palette, shape = shape, corner = corner, light = light, content = content)
         UiStyle.METROLIST -> Box(modifier.clip(shape).background(Color(0xFF2B2930)), content = content)
         UiStyle.ALDER ->
             Box(
@@ -223,3 +244,13 @@ fun MiniPlayerSurface(
             )
     }
 }
+
+// pembungkus tipis supaya MiniPlayerSurface tetap ringkas: bayangan halus dan garis tipis chrome Mochy (ChromeShadow, drawChromeOutline)
+private fun Modifier.chromeShadow(shape: androidx.compose.ui.graphics.Shape): Modifier =
+    this.dropShadow(shape, com.alterlist.app.mochy.ChromeShadow)
+
+private fun Modifier.chromeOutline(corner: androidx.compose.ui.unit.Dp): Modifier =
+    this.drawWithContent {
+        drawContent()
+        com.alterlist.app.mochy.drawChromeOutline(androidx.compose.ui.geometry.Offset.Zero, size, cornerRadius = corner.toPx())
+    }

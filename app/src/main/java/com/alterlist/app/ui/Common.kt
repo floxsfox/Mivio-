@@ -357,17 +357,8 @@ fun PillButton(
 
 @Composable
 fun AlterSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
-    val bg by animateColorAsState(if (checked) AlterColors.Red else AlterColors.Surface3, label = "switchBg")
-    val pos by animateDpAsState(if (checked) 22.dp else 2.dp, label = "switchPos")
-    Box(
-        Modifier
-            .size(width = 48.dp, height = 28.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(bg)
-            .clickable { onCheckedChange(!checked) },
-    ) {
-        Box(Modifier.offset(x = pos, y = 2.dp).size(24.dp).clip(CircleShape).background(Color.White))
-    }
+    // tombol toggle dari Mochy (AppSwitch): polos, jalur nyala berwarna aksen, jempol putih
+    com.alterlist.app.mochy.AppSwitch(checked, onCheckedChange, onColor = AlterColors.Red)
 }
 
 /** Seek bar tipis ala Spotify. [value] 0..1. */

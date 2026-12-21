@@ -51,6 +51,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import com.alterlist.app.mochy.glassRoot
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -184,6 +185,8 @@ private fun MainShell(ui: UiController) {
     }
     val online by app.network.online.collectAsState()
     val backdrop = rememberBackdropState()
+    // kaca gelap Mochy: menangkap isi aplikasi supaya pill navigasi bisa memburamkan yang ada di belakangnya
+    val glassState = remember { com.alterlist.app.mochy.GlassState() }
     val gravity = rememberScrollGravity()
     val downloadedIds by remember {
         app.library.data
@@ -220,6 +223,7 @@ private fun MainShell(ui: UiController) {
 
     androidx.compose.runtime.CompositionLocalProvider(
         LocalDownloadedIds provides downloadedIds,
+        com.alterlist.app.mochy.LocalGlassState provides glassState,
         LocalNowPlayingId provides playerState.current?.id,
         LocalIsPlaying provides playerState.isPlaying,
     ) {
@@ -247,7 +251,7 @@ private fun MainShell(ui: UiController) {
                     bottom = scaffoldPadding.calculateBottomPadding() + if (miniVisible) 84.dp else 0.dp,
                 )
             Box(Modifier.fillMaxSize().nestedScroll(gravity.connection)) {
-            Box(Modifier.fillMaxSize().backdropSource(backdrop)) {
+            Box(Modifier.fillMaxSize().backdropSource(backdrop).glassRoot(glassState)) {
                 Crossfade(targetState = tab, animationSpec = tween(220), label = "tabs") { current ->
                     when (current) {
                         Tab.HOME -> HomeScreen(padding, onEntry)

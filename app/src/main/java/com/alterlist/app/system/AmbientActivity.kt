@@ -16,7 +16,7 @@ import com.alterlist.app.ui.LockLyricsScreen
 
 /**
  * Mode ambient (dari menu titik tiga Now Playing): tampilan seperti lirik layar kunci, tetapi layar tetap menyala
- * sampai dimatikan manual, dengan tetesan hujan di kaca. Keluar dengan tombol kembali atau usapan ke atas.
+ * sampai dimatikan manual. Keluar dengan tombol kembali atau usapan ke atas.
  */
 class AmbientActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {

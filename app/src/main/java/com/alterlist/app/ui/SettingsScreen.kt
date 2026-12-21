@@ -662,15 +662,6 @@ fun SettingsScreen(padding: PaddingValues, onBack: () -> Unit, onLogin: () -> Un
                         )
                     }
                     item { SettingRow("Info audio di Now Playing") { AlterSwitch(st.audioInfo) { app.settings.setAudioInfo(it) } } }
-                    item { SettingRow("Efek hujan di mode ambient") { AlterSwitch(st.ambientRain) { app.settings.setAmbientRain(it) } } }
-                    item { SettingRow("Hujan juga di layar kunci") { AlterSwitch(st.lockRain) { app.settings.setLockRain(it) } } }
-                    item {
-                        ChipSetting("Intensitas hujan (ambient)") {
-                            AlterChip("Gerimis", st.rainLevel == 0, { app.settings.setRainLevel(0) })
-                            AlterChip("Sedang", st.rainLevel == 1, { app.settings.setRainLevel(1) })
-                            AlterChip("Deras", st.rainLevel == 2, { app.settings.setRainLevel(2) })
-                        }
-                    }
                     item {
                         SettingRow("Bersihkan cache lirik") {
                             AlterChip("Bersihkan", false, { context.toast("${app.lyrics.clearCache()} berkas lirik dihapus") })
@@ -867,7 +858,7 @@ private val NP_STYLES =
         "Layar penuh" to "Sampul memenuhi seluruh layar, kontrol di atas bayangan gelap. Terinspirasi tes desain layar penuh YouTube Music dan gaya Apple Music.",
         "Vinyl" to "Sampul menjadi label piringan hitam yang berputar saat lagu jalan, dengan lengan jarum. Terinspirasi desain player vinyl di Dribbble/Behance dan usulan di komunitas Spotify.",
         "Kaca" to "Sampul diburamkan jadi latar dan sampul asli dibingkai panel kaca. Terinspirasi Apple Music dan konsep Spotify bergaya kaca.",
-        "Poster" to "Sampul melebar dari tepi ke tepi di atas layar lalu memudar ke kontrol, seperti poster album.",
+        "Poster" to "Gaya Poster dari Mochy: sampul bulat besar dari pojok kiri atas, lirik dan judul bertipografi poster di bawahnya.",
     )
 
 @Composable

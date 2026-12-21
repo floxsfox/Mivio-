@@ -71,12 +71,12 @@ object Palettes {
             sub = Color(0xFFAAB0BC), muted = Color(0xFF6E7482), divider = Color(0xFF22262E),
         )
 
-    /** Mivio: hitam, putih, dan abu-abu. Warna hidup hanya datang dari sampul lagu (cahaya kaca). */
+    /** Mivio: dark neon. Latar hampir hitam kebiruan, satu aksen neon cyan (ganti di sini untuk warna neon lain). */
     val Mivio =
         Palette(
-            accent = Color(0xFFF4F4F5), accentSoft = Color(0xFFC9CACE), onAccent = Color(0xFF0A0A0B),
-            bg = Color(0xFF050506), surface = Color(0xFF0F0F11), surface2 = Color(0xFF18181B), surface3 = Color(0xFF232327),
-            sub = Color(0xFFB8B8BF), muted = Color(0xFF76767E), divider = Color(0xFF1F1F23),
+            accent = Color(0xFF00E5FF), accentSoft = Color(0xFF6BEFFF), onAccent = Color(0xFF00181C),
+            bg = Color(0xFF04050A), surface = Color(0xFF0C0E16), surface2 = Color(0xFF141824), surface3 = Color(0xFF1E2333),
+            sub = Color(0xFFB7BDD0), muted = Color(0xFF6F7690), divider = Color(0xFF1A1E2B),
         )
 
     fun of(style: UiStyle): Palette =
