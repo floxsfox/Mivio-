@@ -42,6 +42,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.alterlist.app.AlterApp
 import com.alterlist.app.R
+import com.alterlist.app.data.UiStyle
 import com.alterlist.app.playback.PlayerUiState
 import kotlinx.coroutines.launch
 

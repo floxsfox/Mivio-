@@ -26,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.dropShadow
+import com.alterlist.app.mochy.drawChromeOutline
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -252,5 +253,5 @@ private fun Modifier.chromeShadow(shape: androidx.compose.ui.graphics.Shape): Mo
 private fun Modifier.chromeOutline(corner: androidx.compose.ui.unit.Dp): Modifier =
     this.drawWithContent {
         drawContent()
-        com.alterlist.app.mochy.drawChromeOutline(androidx.compose.ui.geometry.Offset.Zero, size, cornerRadius = corner.toPx())
+        drawChromeOutline(androidx.compose.ui.geometry.Offset.Zero, size, cornerRadius = corner.toPx())
     }
