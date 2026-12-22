@@ -16,7 +16,17 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -33,6 +43,9 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
+/** Benar bila animasi pembuka sudah selesai; logo di header Beranda disembunyikan sampai logo splash mendarat di sana. */
+val LocalSplashDone = compositionLocalOf { true }
+
 /**
  * Animasi pembuka: logo Alterlist muncul membal, gelombang cahaya merah menyebar dari belakangnya,
  * lalu teks transparan "by Riyan Saputra" menyusul di bawah. Setelah selesai layar memudar dan [onDone] dipanggil.
@@ -44,7 +57,15 @@ fun LaunchSplash(onDone: () -> Unit) {
     val wave = remember { Animatable(0f) }
     val glow = remember { Animatable(0f) }
     val credit = remember { Animatable(0f) }
-    val exit = remember { Animatable(1f) }
+    val fade = remember { Animatable(1f) }
+    val fly = remember { Animatable(0f) }
+    val density = LocalDensity.current
+    var box by remember { mutableStateOf(IntSize.Zero) }
+    // tujuan: posisi logo di header Beranda (30dp, 16dp dari kiri, sejajar tengah baris header)
+    val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val targetX = with(density) { (16.dp + 15.dp).toPx() }
+    val targetY = with(density) { (statusTop + 36.dp).toPx() }
+    val targetScale = 30f / 112f
 
     LaunchedEffect(Unit) {
         coroutineScope {
@@ -61,19 +82,24 @@ fun LaunchSplash(onDone: () -> Unit) {
             }
         }
         delay(500)
-        exit.animateTo(0f, tween(380))
+        // logo terbang ke pojok kiri atas sambil latar memudar, lalu mendarat di header Beranda
+        coroutineScope {
+            launch { fly.animateTo(1f, tween(700, easing = FastOutSlowInEasing)) }
+            launch { fade.animateTo(0f, tween(560)) }
+            launch { credit.animateTo(0f, tween(240)) }
+        }
         onDone()
     }
 
     Box(
         Modifier
             .fillMaxSize()
-            .graphicsLayer { alpha = exit.value }
-            .background(AlterColors.Bg)
+            .onSizeChanged { box = it }
             .pointerInput(Unit) { detectTapGestures { } },
         contentAlignment = Alignment.Center,
     ) {
-        Canvas(Modifier.size(320.dp)) {
+        Box(Modifier.fillMaxSize().graphicsLayer { alpha = fade.value }.background(AlterColors.Bg))
+        Canvas(Modifier.size(320.dp).graphicsLayer { alpha = fade.value }) {
             val c = Offset(size.width / 2f, size.height / 2f)
             val base = size.minDimension / 2f
             // cahaya lembut di belakang logo
@@ -95,9 +121,13 @@ fun LaunchSplash(onDone: () -> Unit) {
             contentDescription = null,
             modifier =
                 Modifier.size(112.dp).graphicsLayer {
-                    scaleX = logoScale.value
-                    scaleY = logoScale.value
+                    val f = fly.value
+                    val s = logoScale.value * (1f + (targetScale - 1f) * f)
+                    scaleX = s
+                    scaleY = s
                     alpha = logoAlpha.value
+                    translationX = (targetX - box.width / 2f) * f
+                    translationY = (targetY - box.height / 2f) * f
                 },
         )
         Text(

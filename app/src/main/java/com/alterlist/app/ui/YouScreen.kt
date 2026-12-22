@@ -93,7 +93,14 @@ fun YouScreen(padding: PaddingValues) {
             ),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        item { Text("Kamu", style = T.screen, color = Color.White) }
+        item {
+            // pengaturan dipindah ke sini dari avatar Beranda
+            val ui = LocalUi.current
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Kamu", style = T.screen, color = Color.White, modifier = Modifier.weight(1f))
+                IconBtn(com.alterlist.app.R.drawable.ic_settings, { ui.navigate(Route.Settings) }, tint = Color.White)
+            }
+        }
         item {
             MivioTicket(
                 name = name,

@@ -1,5 +1,6 @@
 package com.alterlist.app.ui
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -9,8 +10,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -23,6 +26,7 @@ import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
@@ -55,6 +59,7 @@ internal fun MivioNav(items: List<NavSpec>, selected: Int, onSelect: (Int) -> Un
         { bar: Size -> pill.forGlass(bar, with(density) { NavRowPadding.toPx() }, tabCount, density) }
     }
     val shape = RoundedCornerShape(50)
+    val rainbow = rememberRainbowPhase()
     Box(Modifier.navigationBarsPadding()) {
         Box(
             modifier = Modifier
@@ -69,6 +74,8 @@ internal fun MivioNav(items: List<NavSpec>, selected: Int, onSelect: (Int) -> Un
                 .drawWithContent {
                     drawContent()
                     drawChromeOutline(Offset.Zero, size, cornerRadius = size.height / 2f)
+                    // tepi pelangi tipis seperti dispersi cahaya di tepi kaca bening (kode Mivio, lihat RainbowGlass.kt)
+                    drawRainbowRim(rainbow.value, size.height / 2f)
                 },
         ) {
             FrostedChromeGlass(
@@ -92,6 +99,18 @@ internal fun MivioNav(items: List<NavSpec>, selected: Int, onSelect: (Int) -> Un
                         Modifier.weight(1f).fillMaxHeight().bounceClick { onSelect(i) },
                         contentAlignment = Alignment.Center,
                     ) {
+                        if (on) {
+                            // cahaya neon di belakang ikon aktif, dan bayangan cyan/magenta tipis di tepi ikon (dispersi warna)
+                            val glow = AlterColors.Red
+                            Canvas(Modifier.size(52.dp)) {
+                                drawCircle(
+                                    Brush.radialGradient(listOf(glow.copy(alpha = 0.38f), Color.Transparent)),
+                                    radius = size.minDimension / 2f,
+                                )
+                            }
+                            Ic(item.iconActive, Modifier.offset(x = (-1).dp), tint = Color(0xFF00E5FF).copy(alpha = 0.55f), size = 24.dp)
+                            Ic(item.iconActive, Modifier.offset(x = 1.dp), tint = Color(0xFFFF3DCB).copy(alpha = 0.40f), size = 24.dp)
+                        }
                         Ic(
                             if (on) item.iconActive else item.icon,
                             tint = Color.White.copy(alpha = if (on) 1f else 0.7f),

@@ -88,7 +88,7 @@ fun AlterRoot() {
     var splashDone by rememberSaveable { mutableStateOf(false) }
 
     Box(Modifier.fillMaxSize()) {
-        CompositionLocalProvider(LocalUi provides ui) {
+        CompositionLocalProvider(LocalUi provides ui, LocalSplashDone provides splashDone) {
             if (account.mode == AccountMode.UNSET) {
                 if (loginOpen) {
                     LoginFlow(onDone = { loginOpen = false }, onBack = { loginOpen = false })
@@ -290,6 +290,7 @@ private fun MainShell(ui: UiController) {
                                 is Route.Stats -> StatsScreen(padding, onBack = { if (stack.isNotEmpty()) stack.removeAt(stack.lastIndex) })
                                 is Route.About -> AboutScreen(padding, onBack = { if (stack.isNotEmpty()) stack.removeAt(stack.lastIndex) })
                                 is Route.Developer -> DeveloperScreen(padding, onBack = { if (stack.isNotEmpty()) stack.removeAt(stack.lastIndex) })
+                                is Route.Story -> StoryRecapScreen(onClose = { if (stack.isNotEmpty()) stack.removeAt(stack.lastIndex) })
                                 else -> DetailScreen(route, padding, onBack = { if (stack.isNotEmpty()) stack.removeAt(stack.lastIndex) }, onEntry = onEntry)
                             }
                         }

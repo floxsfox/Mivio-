@@ -5,6 +5,16 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import com.alterlist.app.data.Song
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -72,46 +82,119 @@ fun MiniPlayer(state: PlayerUiState, backdrop: BackdropState, onOpen: () -> Unit
         label = "miniArt",
     )
 
-    MiniPlayerSurface(
-        backdrop = backdrop,
-        modifier =
-            modifier
-                .fillMaxWidth()
-                .graphicsLayer { translationX = offsetX * 0.45f }
-                .pointerInput(Unit) {
-                    var total = 0f
-                    detectHorizontalDragGestures(
-                        onDragStart = {
-                            total = 0f
-                            dragging = true
+    // Gaya Mivio: ketuk sampul, pill memendek jadi bulat di kiri dengan cincin cyan tipis di sekelilingnya
+    // (cincin juga menunjukkan kemajuan lagu). Ketuk bulatan untuk melebar lagi, tahan untuk membuka pemutar.
+    val canCollapse = Skin.style == UiStyle.MIVIO
+    var collapsed by remember { mutableStateOf(false) }
+    val isCollapsed = collapsed && canCollapse
+
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val full = maxWidth
+        val sizeSpec = spring<androidx.compose.ui.unit.Dp>(dampingRatio = 0.82f, stiffness = Spring.StiffnessMediumLow)
+        val width by animateDpAsState(if (isCollapsed) MiniCollapsedSize else full, sizeSpec, label = "miniW")
+        val height by animateDpAsState(if (isCollapsed) MiniCollapsedSize else MiniExpandedHeight, sizeSpec, label = "miniH")
+        MiniPlayerSurface(
+            backdrop = backdrop,
+            modifier =
+                Modifier
+                    .align(Alignment.CenterStart)
+                    .then(if (canCollapse) Modifier.width(width).height(height) else Modifier.fillMaxWidth())
+                    .graphicsLayer { translationX = offsetX * 0.45f }
+                    .then(
+                        if (isCollapsed) {
+                            Modifier.combinedClickable(onClick = { collapsed = false }, onLongClick = onOpen)
+                        } else {
+                            Modifier
+                                .pointerInput(Unit) {
+                                    var total = 0f
+                                    detectHorizontalDragGestures(
+                                        onDragStart = {
+                                            total = 0f
+                                            dragging = true
+                                        },
+                                        onDragEnd = {
+                                            if (total < -110f) app.player.next() else if (total > 110f) app.player.previous()
+                                            total = 0f
+                                            dragging = false
+                                            dragX = 0f
+                                        },
+                                        onDragCancel = {
+                                            total = 0f
+                                            dragging = false
+                                            dragX = 0f
+                                        },
+                                        onHorizontalDrag = { change, dx ->
+                                            change.consume()
+                                            total += dx
+                                            dragX = total
+                                        },
+                                    )
+                                }
+                                .clickable(onClick = onOpen)
                         },
-                        onDragEnd = {
-                            if (total < -110f) app.player.next() else if (total > 110f) app.player.previous()
-                            total = 0f
-                            dragging = false
-                            dragX = 0f
-                        },
-                        onDragCancel = {
-                            total = 0f
-                            dragging = false
-                            dragX = 0f
-                        },
-                        onHorizontalDrag = { change, dx ->
-                            change.consume()
-                            total += dx
-                            dragX = total
-                        },
-                    )
+                    ),
+            palette = palette,
+            light = { (offsetX / 260f).coerceIn(-1f, 1f) },
+        ) {
+            if (canCollapse) {
+                Crossfade(targetState = isCollapsed, animationSpec = tween(160), label = "miniMode") { c ->
+                    if (c) {
+                        CollapsedMini(song, artScale, progress)
+                    } else {
+                        ExpandedMini(song, liked, state, artScale, progress, palette) { collapsed = true }
+                    }
                 }
-                .clickable(onClick = onOpen),
-        palette = palette,
-        light = { (offsetX / 260f).coerceIn(-1f, 1f) },
-    ) {
+            } else {
+                ExpandedMini(song, liked, state, artScale, progress, palette, onOpen)
+            }
+        }
+    }
+}
+
+private val MiniCollapsedSize = 64.dp
+private val MiniExpandedHeight = 76.dp
+
+/** Bentuk bulat: sampul bundar di tengah, cincin cyan tipis di sekelilingnya yang terisi mengikuti kemajuan lagu. */
+@Composable
+private fun CollapsedMini(song: Song, artScale: Float, progress: Float) {
+    val ring = AlterColors.Red
+    Box(Modifier.size(MiniCollapsedSize), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize()) {
+            val stroke = 2.dp.toPx()
+            val inset = stroke / 2f + 1.5.dp.toPx()
+            val arc = Size(size.width - inset * 2f, size.height - inset * 2f)
+            drawArc(Color.White.copy(alpha = 0.12f), 0f, 360f, false, Offset(inset, inset), arc, style = Stroke(stroke))
+            drawArc(ring, -90f, 360f * progress, false, Offset(inset, inset), arc, style = Stroke(stroke, cap = StrokeCap.Round))
+        }
+        Artwork(
+            song.thumbnail,
+            Modifier.size(50.dp).graphicsLayer {
+                scaleX = artScale
+                scaleY = artScale
+            },
+            CircleShape,
+        )
+    }
+}
+
+/** Isi pill yang melebar (susunan asli: sampul, judul, suka, putar, dan garis kemajuan). [onCollapse] dipanggil saat sampul diketuk. */
+@Composable
+private fun ExpandedMini(
+    song: Song,
+    liked: Boolean,
+    state: PlayerUiState,
+    artScale: Float,
+    progress: Float,
+    palette: CoverPalette,
+    onCollapse: () -> Unit,
+) {
+    val app = AlterApp.instance
         Column {
             Row(
                 Modifier.padding(start = 10.dp, end = 6.dp, top = 9.dp, bottom = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                Box(Modifier.noRippleClickable(onCollapse)) {
                 Artwork(
                     song.thumbnail,
                     Modifier.size(46.dp).graphicsLayer {
@@ -120,6 +203,7 @@ fun MiniPlayer(state: PlayerUiState, backdrop: BackdropState, onOpen: () -> Unit
                     },
                     RoundedCornerShape(if (Skin.isMaterial) 8.dp else if (Skin.isAlder) 10.dp else 12.dp),
                 )
+                }
                 Spacer(Modifier.width(11.dp))
                 Column(Modifier.weight(1f)) {
                     Text(
@@ -194,5 +278,4 @@ fun MiniPlayer(state: PlayerUiState, backdrop: BackdropState, onOpen: () -> Unit
                 )
             }
         }
-    }
 }

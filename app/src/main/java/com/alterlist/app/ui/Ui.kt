@@ -33,6 +33,8 @@ sealed interface Route {
     data object About : Route
 
     data object Developer : Route
+
+    data object Story : Route
 }
 
 /** Status UI global (menu lagu, dialog, navigasi) yang bisa dipakai dari layar mana pun. */

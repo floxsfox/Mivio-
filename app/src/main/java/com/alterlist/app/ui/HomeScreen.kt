@@ -31,6 +31,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
@@ -417,19 +419,27 @@ fun HomeScreen(padding: PaddingValues, onEntry: (Entry) -> Unit) {
                 Modifier.fillMaxWidth().height(HomeHeaderHeight).padding(start = 16.dp, end = 6.dp, top = 14.dp, bottom = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(greet, style = T.screen, modifier = Modifier.weight(1f))
+                // logo Mivio di pojok kiri atas: tampil setelah logo splash mendarat di sini
+                val splashDone = LocalSplashDone.current
+                androidx.compose.foundation.Image(
+                    androidx.compose.ui.res.painterResource(R.drawable.logo_mark),
+                    contentDescription = null,
+                    modifier = Modifier.size(30.dp).graphicsLayer { alpha = if (splashDone) 1f else 0f },
+                )
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(greet, style = T.screen.copy(fontSize = 22.sp), maxLines = 1)
+                    if (account.name.isNotBlank()) {
+                        Text(account.name, style = T.small, color = AlterColors.Sub, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
                 IconBtn(R.drawable.ic_chart, { ui.navigate(Route.Stats) })
                 IconBtn(R.drawable.ic_history, { ui.navigate(Route.Recent) })
+                // profil: foto dan nama dari akun (tamu maupun Google); ketuk untuk membuka rekap story
                 Box(
-                    Modifier.padding(start = 2.dp, end = 6.dp).size(36.dp).clip(CircleShape).clickable { ui.navigate(Route.Settings) },
+                    Modifier.padding(start = 2.dp, end = 6.dp).size(36.dp).clip(CircleShape).clickable { ui.navigate(Route.Story) },
                 ) {
-                    if (account.mode == AccountMode.GOOGLE && account.photo != null) {
-                        Artwork(account.photo, Modifier.size(36.dp), CircleShape, px = 96)
-                    } else {
-                        Box(Modifier.size(36.dp).background(AlterColors.Surface3), contentAlignment = Alignment.Center) {
-                            Ic(R.drawable.ic_user, size = 20.dp)
-                        }
-                    }
+                    ProfileAvatar(account.photo, account.name.ifBlank { "Tamu" }, 36.dp)
                 }
             }
         }

@@ -584,7 +584,6 @@ private fun LyricsPanel(song: Song, positionMs: Long) {
             val stagger = remember(lyrics) { LyricsStagger(lyrics.lines.size) }
             LaunchedEffect(stagger) { stagger.run() }
             Column(Modifier.fillMaxSize()) {
-                LyricsToolbar(lang, settings.lyricOffsetMs, lyrics.synced, translated != null || lang.isEmpty())
                 androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
                     val viewportPx = with(androidx.compose.ui.platform.LocalDensity.current) { maxHeight.toPx() }
                     // Gulir otomatis: baris aktif selalu diletakkan sedikit di atas tengah layar, dihitung dari ukuran
@@ -650,62 +649,6 @@ private fun LyricsPanel(song: Song, positionMs: Long) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Text("Lirik tidak tersedia", style = T.body, color = Color.White.copy(alpha = 0.75f), textAlign = TextAlign.Center)
             }
-    }
-}
-
-/** Baris kontrol lirik: pilih bahasa terjemahan dan geser waktu lirik. */
-@Composable
-private fun LyricsToolbar(lang: String, offsetMs: Int, synced: Boolean, translationReady: Boolean) {
-    val app = AlterApp.instance
-    Row(
-        Modifier.fillMaxWidth().padding(bottom = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        val label =
-            when {
-                lang.isEmpty() -> "Terjemahan"
-                !translationReady -> "Menerjemahkan..."
-                else -> TRANSLATE_LANGS.firstOrNull { it.code == lang }?.label ?: lang
-            }
-        Text(
-            label,
-            style = T.small.copy(fontWeight = FontWeight.Bold),
-            color = if (lang.isEmpty()) Color.White else AlterColors.OnAccent,
-            modifier =
-                Modifier
-                    .clip(RoundedCornerShape(50))
-                    .background(if (lang.isEmpty()) Color.White.copy(alpha = 0.16f) else AlterColors.Red)
-                    .clickable {
-                        // putar: Mati -> Indonesia -> English -> ... -> Mati
-                        val codes = listOf("") + TRANSLATE_LANGS.map { it.code }
-                        app.settings.setTranslateLang(codes[(codes.indexOf(lang) + 1) % codes.size])
-                    }
-                    .padding(horizontal = 14.dp, vertical = 7.dp),
-        )
-        Spacer(Modifier.weight(1f))
-        if (synced) {
-            Text(
-                "-",
-                style = T.title,
-                color = Color.White,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.size(34.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.16f)).clickable { app.settings.setLyricOffsetMs(offsetMs - 500) }.padding(top = 4.dp),
-            )
-            Text(
-                (if (offsetMs > 0) "+" else "") + "%.1f dtk".format(offsetMs / 1000f),
-                style = T.small,
-                color = Color.White.copy(alpha = 0.8f),
-                modifier = Modifier.clickable { app.settings.setLyricOffsetMs(0) },
-            )
-            Text(
-                "+",
-                style = T.title,
-                color = Color.White,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.size(34.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.16f)).clickable { app.settings.setLyricOffsetMs(offsetMs + 500) }.padding(top = 4.dp),
-            )
-        }
     }
 }
 
