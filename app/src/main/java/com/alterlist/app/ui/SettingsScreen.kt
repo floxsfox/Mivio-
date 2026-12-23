@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.sp
 import com.alterlist.app.system.AppLog
 import com.alterlist.app.AlterApp
 import com.alterlist.app.R
+import com.alterlist.app.mochy.SearchColors
 import com.alterlist.app.data.AccountMode
 import com.alterlist.app.data.Backup
 import com.alterlist.app.data.DeviceProfile
@@ -171,27 +172,24 @@ fun SettingsScreen(padding: PaddingValues, onBack: () -> Unit, onLogin: () -> Un
         if (current == null) {
             // ------------------------------------------------ halaman utama: akun + daftar kategori
             item {
+                // kartu profil gaya Mochy: nama dan foto dari akun (tamu maupun Google)
                 Row(
-                    Modifier.fillMaxWidth().padding(16.dp).clip(RoundedCornerShape(12.dp)).background(AlterColors.Surface).padding(16.dp),
+                    Modifier.fillMaxWidth().padding(16.dp).clip(RoundedCornerShape(28.dp)).background(SearchColors.Field).padding(18.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    if (account.mode == AccountMode.GOOGLE && account.photo != null) {
-                        Artwork(account.photo, Modifier.size(56.dp), CircleShape, px = 160)
-                    } else {
-                        Box(Modifier.size(56.dp).clip(CircleShape).background(AlterColors.Surface3), contentAlignment = Alignment.Center) {
-                            Ic(R.drawable.ic_user, size = 28.dp)
-                        }
-                    }
+                    ProfileAvatar(account.photo, account.name.ifBlank { "Tamu" }, 56.dp)
                     Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f)) {
                         Text(
-                            if (account.mode == AccountMode.GOOGLE) account.name.ifBlank { "Akun Google" } else "Tamu",
+                            account.name.ifBlank { if (account.mode == AccountMode.GOOGLE) "Akun Google" else "Tamu" },
                             style = T.title,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
                         if (account.mode == AccountMode.GOOGLE && account.email.isNotBlank()) {
                             Text(account.email, style = T.small, color = AlterColors.Sub, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        } else if (account.mode != AccountMode.GOOGLE) {
+                            Text("Profil lokal di perangkat ini", style = T.small, color = AlterColors.Sub, maxLines = 1)
                         }
                     }
                 }
@@ -219,15 +217,18 @@ fun SettingsScreen(padding: PaddingValues, onBack: () -> Unit, onLogin: () -> Un
                     Row(
                         Modifier
                             .fillMaxWidth()
-                            .then(if (Skin.isClassic) Modifier else Modifier.padding(horizontal = 12.dp, vertical = 3.dp).skinCard())
+                            .padding(horizontal = 16.dp, vertical = 4.dp)
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(SearchColors.Field)
                             .clickable { section = sec }
-                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                            .padding(horizontal = 20.dp, vertical = 14.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Box(Modifier.size(38.dp).clip(RoundedCornerShape(10.dp)).background(AlterColors.Surface2), contentAlignment = Alignment.Center) {
-                            Ic(sec.icon, tint = Color.White, size = 20.dp)
+                        // ikon bulat terang dengan ikon gelap, seperti baris pengaturan Mochy
+                        Box(Modifier.size(36.dp).clip(CircleShape).background(Color(0xFFE5E5EA)), contentAlignment = Alignment.Center) {
+                            Ic(sec.icon, tint = Color(0xFF1C1C1E), size = 18.dp)
                         }
-                        Spacer(Modifier.width(14.dp))
+                        Spacer(Modifier.width(16.dp))
                         Text(sec.title, style = T.title, modifier = Modifier.weight(1f))
                         Ic(R.drawable.ic_chevron_right, tint = AlterColors.Sub)
                     }
@@ -848,7 +849,12 @@ fun SettingsScreen(padding: PaddingValues, onBack: () -> Unit, onLogin: () -> Un
 
 @Composable
 private fun SettingsHeader(text: String) {
-    Text(text, style = T.small.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold), color = AlterColors.Sub, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 4.dp))
+    Text(
+        text,
+        style = T.title.copy(fontSize = 18.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold),
+        color = Color.White,
+        modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 22.dp, bottom = 8.dp),
+    )
 }
 
 /** Lima tampilan Now Playing: nama + penjelasan singkat beserta sumber inspirasinya. */
@@ -871,8 +877,11 @@ private fun SettingRow(
     Row(
         Modifier
             .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 4.dp)
+            .clip(RoundedCornerShape(20.dp))
+            .background(SearchColors.Field)
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+            .padding(horizontal = 20.dp, vertical = 15.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(title, style = T.title, modifier = Modifier.weight(1f))
@@ -886,7 +895,14 @@ private fun SettingRow(
 
 @Composable
 private fun ChipSetting(title: String, chips: @Composable () -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 4.dp)
+            .clip(RoundedCornerShape(20.dp))
+            .background(SearchColors.Field)
+            .padding(horizontal = 20.dp, vertical = 14.dp),
+    ) {
         Text(title, style = T.title)
         Spacer(Modifier.size(8.dp))
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) { chips() }

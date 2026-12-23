@@ -3,6 +3,7 @@ package com.alterlist.app.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -207,9 +208,25 @@ fun NowPlayingScreen(state: PlayerUiState, onClose: () -> Unit) {
                     Crossfade(targetState = panel, label = "panel") { p ->
                         when (p) {
                             Panel.NONE ->
-                                if (npStyle == 4) MochyPosterWords(song, state.positionMs, state.isPlaying, posterFrame)
-                                else ArtworkPane(song, state.isPlaying, npStyle)
-                            Panel.LYRICS -> Box(Modifier.padding(horizontal = edge)) { LyricsPanel(song, state.positionMs) }
+                                if (npStyle == 4) {
+                                    MochyPosterWords(song, state.positionMs, state.isPlaying, posterFrame) {
+                                        val likedNow = lib.liked.any { it.id == song.id }
+                                        IconBtn(
+                                            if (likedNow) R.drawable.ic_heart_fill else R.drawable.ic_heart,
+                                            {
+                                                val nowLiked = app.library.toggleLike(song)
+                                                if (song.isYoutube) app.scope.launch { app.yt.likeOnAccount(song.id, nowLiked) }
+                                            },
+                                            modifier = Modifier.align(Alignment.BottomEnd),
+                                            tint = if (likedNow) AlterColors.Red else Color.White,
+                                            size = 28.dp,
+                                            box = 48.dp,
+                                        )
+                                    }
+                                } else {
+                                    ArtworkPane(song, state.isPlaying, npStyle)
+                                }
+                            Panel.LYRICS -> Box(Modifier.padding(horizontal = edge)) { LyricsGlass(song) { LyricsPanel(song, state.positionMs) } }
                             Panel.QUEUE -> Box(Modifier.padding(horizontal = edge)) { QueuePanel(state) }
                         }
                     }
@@ -217,9 +234,12 @@ fun NowPlayingScreen(state: PlayerUiState, onClose: () -> Unit) {
 
                 // judul + suka
                 val liked = lib.liked.any { it.id == song.id }
-                Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    // gaya Poster menampilkan judul dan artis sendiri: baris ini disembunyikan tapi tetap memakai ruang (tombol suka tetap di kanan)
-                    Column(Modifier.weight(1f).graphicsLayer { if (npStyle == 4) alpha = 0f }) {
+                // gaya Poster menampilkan judul, artis, dan tombol suka di panelnya sendiri: baris ini ditiadakan (tinggi 0) supaya tidak ada ruang kosong
+                Row(
+                    Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp).then(if (npStyle == 4) Modifier.height(0.dp) else Modifier),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
                         Text(song.title, style = T.hero.copy(fontSize = 22.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             SongTags(song, gap = 6.dp)
@@ -626,7 +646,12 @@ private fun LyricsPanel(song: Song, positionMs: Long) {
                                     current,
                                     smooth,
                                     settings.lyricOffsetMs,
-                                    T.hero.copy(fontSize = if (current) 25.sp else 22.sp, lineHeight = 30.sp),
+                                    T.hero.copy(
+                                        fontSize = if (current) 25.sp else 22.sp,
+                                        lineHeight = 30.sp,
+                                        // baris aktif bercahaya lembut (animasi glow ala Mochy, versi sederhana)
+                                        shadow = if (current) androidx.compose.ui.graphics.Shadow(Color.White.copy(alpha = 0.55f), androidx.compose.ui.geometry.Offset.Zero, 26f) else null,
+                                    ),
                                     if (!lyrics.synced) Color.White.copy(alpha = 0.9f) else if (current) Color.White else Color.White.copy(alpha = 0.42f),
                                 )
                                 val tr = translated?.getOrNull(i)?.trim()
@@ -650,6 +675,24 @@ private fun LyricsPanel(song: Song, positionMs: Long) {
                 Text("Lirik tidak tersedia", style = T.body, color = Color.White.copy(alpha = 0.75f), textAlign = TextAlign.Center)
             }
     }
+}
+
+/**
+ * Wadah panel lirik: kaca bening berwarna sampul. Warna diturunkan dari sampul lagu (dua warna palet, sangat tipis),
+ * ditambah tepi terang di atas yang memudar ke bawah, supaya terbaca sebagai kaca dan bukan kotak berwarna.
+ */
+@Composable
+private fun LyricsGlass(song: Song, content: @Composable () -> Unit) {
+    val palette = rememberCoverPalette(song.thumbnail)
+    val shape = RoundedCornerShape(28.dp)
+    Box(
+        Modifier
+            .fillMaxSize()
+            .padding(horizontal = 8.dp, vertical = 4.dp)
+            .clip(shape)
+            .background(Brush.verticalGradient(listOf(palette.primary.copy(alpha = 0.34f), palette.secondary.copy(alpha = 0.18f))))
+            .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.24f), Color.White.copy(alpha = 0.04f))), shape),
+    ) { content() }
 }
 
 @Composable

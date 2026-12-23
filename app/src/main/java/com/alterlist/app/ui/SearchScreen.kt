@@ -52,6 +52,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.alterlist.app.AlterApp
 import com.alterlist.app.R
+import com.alterlist.app.mochy.MoodTile
+import com.alterlist.app.mochy.SearchColors
+import com.alterlist.app.mochy.SearchField
+import com.alterlist.app.mochy.SearchHorizontalPadding
+import com.alterlist.app.mochy.SearchSectionHeader
 import com.alterlist.app.data.Category
 import com.alterlist.app.data.Entry
 import com.alterlist.app.data.EntryKind
@@ -269,51 +274,35 @@ fun SearchScreen(padding: PaddingValues, onEntry: (Entry) -> Unit) {
     // contentPadding daftar, jadi hasil pencarian menggulir sampai ke belakang kaca mini player dan fade bawah
     // (bukan berhenti di atasnya dengan pita hitam kosong).
     Column(Modifier.fillMaxSize().padding(top = padding.calculateTopPadding())) {
-        Text("Cari", style = T.screen, modifier = Modifier.padding(start = 16.dp, top = 14.dp, bottom = 12.dp))
+        Text("Cari", style = T.screen, modifier = Modifier.padding(start = SearchHorizontalPadding, top = 14.dp, bottom = 14.dp))
 
-        // kolom pencarian putih ala Spotify
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp)
-                .height(48.dp)
-                .clip(RoundedCornerShape(8.dp))
-                .background(Color.White),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Ic(R.drawable.ic_search, tint = Color.Black, size = 24.dp, modifier = Modifier.padding(start = 12.dp))
-            Box(Modifier.weight(1f).padding(horizontal = 10.dp)) {
-                if (query.isEmpty()) {
-                    Text("Apa yang ingin kamu putar?", style = T.body.copy(fontSize = 16.sp), color = Color(0xFF6A6A6A))
-                }
-                BasicTextField(
-                    value = query,
-                    onValueChange = { query = it },
-                    singleLine = true,
-                    textStyle = T.body.copy(fontSize = 16.sp, color = Color.Black),
-                    cursorBrush = SolidColor(AlterColors.Red),
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    keyboardActions = KeyboardActions(onSearch = { submit(query) }),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-            if (query.isNotEmpty()) {
-                IconBtn(
-                    R.drawable.ic_close,
-                    {
-                        query = ""
-                        submitted = ""
-                    },
-                    tint = Color.Black,
-                    size = 20.dp,
-                    box = 44.dp,
-                )
-            }
+        // kolom pencarian dari Mochy (SearchField): pill gelap setinggi 48dp, tanpa kolom putih
+        val clearBtn: @Composable () -> Unit = {
+            IconBtn(
+                R.drawable.ic_close,
+                {
+                    query = ""
+                    submitted = ""
+                },
+                tint = SearchColors.Secondary,
+                size = 18.dp,
+                box = 32.dp,
+            )
         }
+        SearchField(
+            value = query,
+            onValueChange = { query = it },
+            onSearch = { submit(it) },
+            placeholder = "Apa yang ingin kamu putar?",
+            modifier = Modifier.padding(horizontal = SearchHorizontalPadding),
+            focused = query.isNotEmpty(),
+            leading = { Ic(R.drawable.ic_search, tint = SearchColors.Secondary, size = 20.dp) },
+            trailing = if (query.isNotEmpty()) clearBtn else null,
+        )
 
         if (submitted.isNotBlank()) {
             Row(
-                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp),
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = SearchHorizontalPadding, vertical = 14.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 SearchFilter.entries.forEach { f -> AlterChip(f.label, !lyricMode && filter == f, { lyricMode = false; filter = f }) }
@@ -333,7 +322,7 @@ fun SearchScreen(padding: PaddingValues, onEntry: (Entry) -> Unit) {
             if (showSuggestions) {
                 items(suggestions) { s ->
                     Row(
-                        Modifier.fillMaxWidth().clickable { submit(s) }.padding(horizontal = 16.dp, vertical = 14.dp),
+                        Modifier.fillMaxWidth().clickable { submit(s) }.padding(horizontal = SearchHorizontalPadding, vertical = 14.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Ic(R.drawable.ic_search, tint = AlterColors.Sub, size = 20.dp)
@@ -344,8 +333,8 @@ fun SearchScreen(padding: PaddingValues, onEntry: (Entry) -> Unit) {
             } else if (submitted.isBlank()) {
                 if (lib.searches.isNotEmpty()) {
                     item {
-                        Row(Modifier.fillMaxWidth().padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            SectionTitle("Pencarian terakhir", Modifier.weight(1f))
+                        Row(Modifier.fillMaxWidth().padding(end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                            SearchSectionHeader("Pencarian terakhir", Modifier.weight(1f), large = false, ruleAbove = false)
                             Text(
                                 "Hapus semua",
                                 style = T.small,
@@ -356,7 +345,7 @@ fun SearchScreen(padding: PaddingValues, onEntry: (Entry) -> Unit) {
                     }
                     items(lib.searches) { s ->
                         Row(
-                            Modifier.fillMaxWidth().clickable { submit(s) }.padding(start = 16.dp, top = 2.dp, bottom = 2.dp),
+                            Modifier.fillMaxWidth().clickable { submit(s) }.padding(start = SearchHorizontalPadding, top = 2.dp, bottom = 2.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Ic(R.drawable.ic_history, tint = AlterColors.Sub, size = 20.dp)
@@ -366,7 +355,7 @@ fun SearchScreen(padding: PaddingValues, onEntry: (Entry) -> Unit) {
                         }
                     }
                 }
-                item { SectionTitle("Jelajahi semua") }
+                item { SearchSectionHeader("Jelajahi semua", ruleAbove = false) }
                 if (!online) {
                     item { EmptyText("Offline") }
                 }
@@ -374,11 +363,11 @@ fun SearchScreen(padding: PaddingValues, onEntry: (Entry) -> Unit) {
                     is UiLoad.Data ->
                         items(c.value.chunked(2)) { pair ->
                             Row(
-                                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+                                Modifier.fillMaxWidth().padding(horizontal = SearchHorizontalPadding, vertical = 6.dp),
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
                                 pair.forEach { cat ->
-                                    CategoryTile(cat, Modifier.weight(1f)) { ui.navigate(Route.CategoryPage(cat)) }
+                                    MoodTile(cat.title, cat.color.toLong(), emptyList(), { ui.navigate(Route.CategoryPage(cat)) }, Modifier.weight(1f))
                                 }
                                 if (pair.size == 1) Spacer(Modifier.weight(1f))
                             }
@@ -393,13 +382,13 @@ fun SearchScreen(padding: PaddingValues, onEntry: (Entry) -> Unit) {
                     item { EmptyText("Offline: hanya unduhan dan perangkat") }
                 }
                 if (localHits.isNotEmpty()) {
-                    item(key = "local-title") { SectionTitle("Di perangkat") }
+                    item(key = "local-title") { SearchSectionHeader("Di perangkat", large = false, ruleAbove = false) }
                     items(localHits, key = { "local-" + it.id }) { s ->
                         SongRow(s, onClick = { app.player.playSongs(localHits, localHits.indexOf(s)) })
                     }
                 }
                 if (downloadHits.isNotEmpty()) {
-                    item(key = "dl-title") { SectionTitle("Unduhan") }
+                    item(key = "dl-title") { SearchSectionHeader("Unduhan", large = false, ruleAbove = false) }
                     items(downloadHits, key = { "dl-" + it.id }) { s ->
                         SongRow(s, onClick = { app.player.playSongs(downloadHits, downloadHits.indexOf(s)) })
                     }
@@ -509,28 +498,5 @@ private fun SkeletonRow() {
             ShimmerBox(Modifier.width(190.dp).height(13.dp))
             ShimmerBox(Modifier.width(120.dp).height(11.dp))
         }
-    }
-}
-
-@Composable
-private fun CategoryTile(category: Category, modifier: Modifier, onClick: () -> Unit) {
-    val color = Color(category.color or 0xFF000000.toInt())
-    Box(
-        modifier.height(92.dp).clip(RoundedCornerShape(8.dp)).background(color).clickable(onClick = onClick),
-    ) {
-        Text(
-            category.title,
-            style = T.title.copy(fontWeight = FontWeight.Bold, fontSize = 17.sp),
-            color = Color.White,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(12.dp).fillMaxWidth(0.75f),
-        )
-        Ic(
-            R.drawable.ic_music_note,
-            tint = Color.Black.copy(alpha = 0.22f),
-            size = 54.dp,
-            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 6.dp, bottom = 4.dp).rotate(22f),
-        )
     }
 }

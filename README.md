@@ -26,7 +26,7 @@ Dibuat oleh **eliojioDev**. API: **InnerTubeX** (YouTube Music) dan **NewPipeExt
 ## Build
 
 Workflow `.github/workflows/build.yml` membangun **satu APK rilis** dan menerbitkannya ke halaman **Releases**
-(tag `v<versionName>`). Versi saat ini: 3.10.2.
+(tag `v<versionName>`). Versi saat ini: 4.7.0.
 
 Build lokal: `./gradlew assembleRelease` (JDK 21, Android SDK 37).
 

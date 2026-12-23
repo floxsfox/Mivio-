@@ -250,13 +250,8 @@ fun MiniPlayerSurface(
 private fun Modifier.chromeShadow(shape: androidx.compose.ui.graphics.Shape): Modifier =
     this.dropShadow(shape, com.alterlist.app.mochy.ChromeShadow)
 
-@androidx.compose.runtime.Composable
-private fun Modifier.chromeOutline(corner: androidx.compose.ui.unit.Dp): Modifier {
-    val phase = rememberRainbowPhase()
-    return this.drawWithContent {
+private fun Modifier.chromeOutline(corner: androidx.compose.ui.unit.Dp): Modifier =
+    this.drawWithContent {
         drawContent()
         drawChromeOutline(androidx.compose.ui.geometry.Offset.Zero, size, cornerRadius = corner.toPx())
-        // tepi pelangi tipis di atas garis chrome (kode Mivio, lihat RainbowGlass.kt)
-        drawRainbowRim(phase.value, corner.toPx())
     }
-}

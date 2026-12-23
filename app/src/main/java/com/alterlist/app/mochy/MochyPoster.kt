@@ -294,12 +294,14 @@ class MochyPosterFrame {
     var bottomPx by androidx.compose.runtime.mutableFloatStateOf(0f)
 }
 
-// Lebar poster: aturan "tablet" Mochy (minOf(w, h * 0.48f)) dengan h = tinggi layar sampai atas kontrol Mivio, supaya kata-katanya masih punya ruang.
+// Lebar poster: lingkaran sebesar mungkin, tapi menyisakan sekitar 150dp di bawahnya untuk lirik dan kredit (tinggi lingkaran = 1.24 x lebar).
+// Sebelumnya memakai aturan "tablet" Mochy (h * 0.48) yang membuat lingkaran terlalu kecil dan ruang di bawahnya kosong.
 @Composable
 private fun posterUnit(w: Dp, frame: MochyPosterFrame): Dp {
     val density = androidx.compose.ui.platform.LocalDensity.current
     if (frame.bottomPx <= 0f) return w
-    return minOf(w, with(density) { frame.bottomPx.toDp() } * 0.48f)
+    val bottom = with(density) { frame.bottomPx.toDp() }
+    return minOf(w, ((bottom - 150.dp) / 1.24f).coerceAtLeast(160.dp))
 }
 
 /** Lingkaran sampul besar dari pojok kiri atas, persis angka PosterPlayerStyle Mochy (potret): pusat (0.13, 0.06), jari-jari 1.14. */
@@ -319,7 +321,15 @@ fun MochyPosterBackdrop(url: String?, frame: MochyPosterFrame, modifier: Modifie
 
 /** Kata-kata poster: lirik besar bertipografi poster, judul dan artis kecil di bawahnya (PosterText Mochy, angka potret asli). */
 @Composable
-fun MochyPosterWords(song: Song, positionMs: Long, isPlaying: Boolean, frame: MochyPosterFrame, modifier: Modifier = Modifier) {
+fun MochyPosterWords(
+    song: Song,
+    positionMs: Long,
+    isPlaying: Boolean,
+    frame: MochyPosterFrame,
+    modifier: Modifier = Modifier,
+    // tombol di pojok kanan bawah panel (mis. suka); kredit tidak berjalan di bawahnya
+    trailing: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit = {},
+) {
     val app = AlterApp.instance
     val settings by app.settings.state.collectAsState()
     val seed by rememberDominantColor(song.thumbnail, Color(0xFF3A1214))
@@ -365,12 +375,13 @@ fun MochyPosterWords(song: Song, positionMs: Long, isPlaying: Boolean, frame: Mo
         val paneTop = with(density) { frame.topPx.toDp() }
         // as in Mochy: the words start under the circle
         val top = (posterW * 1.24f - paneTop).coerceIn(0.dp, maxHeight * 0.6f)
-        Box(Modifier.fillMaxSize().padding(top = top, start = 28.dp, end = 28.dp, bottom = 8.dp)) {
-            Column(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxSize().padding(top = top, start = 28.dp, end = 16.dp, bottom = 8.dp)) {
+            Column(Modifier.fillMaxSize().padding(end = 52.dp)) {
                 PosterText(
                     lines, position, track, tones, r, baseSize = r.sp(0.12f, 34f, 56f), gap = 12.dp,
                 )
             }
+            trailing()
         }
     }
 }
