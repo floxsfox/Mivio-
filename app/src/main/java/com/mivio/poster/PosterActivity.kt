@@ -36,12 +36,18 @@ class PosterActivity : Activity() {
         engine = PosterEngine(this)
         PosterConfig.playlist.take(PosterConfig.MAX_PANEL).forEach { engine.add(it) }
         engine.selected = engine.panels.getOrNull(1)
+        engine.backdrop = 1; engine.front = false; engine.light = .15f
         tilt = Tilt(this, engine); stage = Stage(this); status = label("Unggah foto, subjek dipotong otomatis.")
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(0xFF0B0C10.toInt()); setPadding(dp(12), dp(8), dp(12), dp(12)); fitsSystemWindows = true }
-        val top = LinearLayout(this)
-        top.addView(label("Poster ${PosterConfig.BRAND}").apply { textSize = 18f; setTextColor(Color.WHITE) }, LinearLayout.LayoutParams(0, -2, 1f))
-        top.addView(chip("✕", false) { close() }, LinearLayout.LayoutParams(dp(44), dp(40)))
+        val top = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        top.addView(chip("‹", false) { close() })
+        top.addView(label("Poster lagu").apply { textSize = 20f; setTextColor(Color.WHITE); setPadding(dp(10), 0, 0, 0) }, LinearLayout.LayoutParams(0, -2, 1f))
+        top.addView(chip("↺", false) { resetAll() })
+        top.addView(chip("⇪", false) { savePng(true) }, LinearLayout.LayoutParams(-2, -2).apply { setMargins(dp(6), 0, dp(6), 0) })
+        top.addView(chip("Simpan", true) { saveSheet() })
         root.addView(top)
+        bar = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(8), 0, dp(8)) }
+        root.addView(bar)
         root.addView(stage, LinearLayout.LayoutParams(-1, 0, 1f))
         body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         root.addView(body)
@@ -49,7 +55,16 @@ class PosterActivity : Activity() {
     }
     override fun onResume() { super.onResume(); tilt.start() }
     override fun onPause() { super.onPause(); tilt.stop() }
-    private val accent = 0xFF00E5FF.toInt()
+    private val accent = Color.WHITE
+    private lateinit var bar: LinearLayout
+    private var ratio = 0
+    private val RATIOS = listOf("9:16 Story" to 1920, "4:5 Feed" to 1350, "1:1 Kotak" to 1080)
+    /** Poster 9:16 dimuat utuh di dalam bingkai rasio yang dipilih. */
+    private fun draw(c: Canvas, t: Float) {
+        val h = RATIOS[ratio].second; val m = h / 1920f
+        c.save(); c.clipRect(0, 0, 1080, h); c.drawColor(if (engine.backdrop == 0) 0xFF0E0F13.toInt() else 0xFF08090B.toInt())
+        c.translate((1080 - 1080 * m) / 2, 0f); c.scale(m, m); engine.render(c, t); c.restore()
+    }
     private fun close() = sheet("Tutup editor?", "Perubahan yang belum disimpan akan hilang.", "Tutup" to { finish() })
 
     /** Lembar bawah bergaya Mivio, pengganti dialog bawaan Android. */
@@ -74,7 +89,7 @@ class PosterActivity : Activity() {
     private fun label(t: String) = TextView(this).apply { text = t; setTextColor(0xFFAAAAAA.toInt()); setPadding(0, dp(6), 0, dp(4)) }
     private fun chip(t: String, on: Boolean, f: () -> Unit) = TextView(this).apply {
         text = t; gravity = Gravity.CENTER; setPadding(dp(12), dp(9), dp(12), dp(9)); setTextColor(if (on) Color.BLACK else Color.WHITE)
-        background = GradientDrawable().apply { setCornerRadius(dp(16).toFloat()); setColor(if (on) 0xFF00E5FF.toInt() else 0xFF1A1C23.toInt()) }
+        background = GradientDrawable().apply { setCornerRadius(dp(16).toFloat()); setColor(if (on) Color.WHITE else 0xFF1A1C23.toInt()) }
         setOnClickListener { f() }
     }
     private fun row(box: LinearLayout, names: List<String>, sel: Int, pick: (Int) -> Unit) {
@@ -95,69 +110,146 @@ class PosterActivity : Activity() {
         box.addView(r)
     }
 
+    private fun tile(name: String, on: Boolean, color: Int, rects: List<FloatArray>, f: () -> Unit) = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(0, 0, dp(10), 0)
+        val icon = object : View(context) {
+            override fun onDraw(c: Canvas) {
+                val q = Paint(Paint.ANTI_ALIAS_FLAG); q.color = color
+                val r = dp(16).toFloat()
+                c.drawRoundRect(0f, 0f, width.toFloat(), height.toFloat(), r, r, q)
+                if (on) { q.style = Paint.Style.STROKE; q.strokeWidth = dp(3).toFloat(); q.color = Color.WHITE; c.drawRoundRect(2f, 2f, width - 2f, height - 2f, r, r, q) }
+                q.style = Paint.Style.FILL; q.color = Color.WHITE
+                rects.forEach { v ->
+                    c.save(); c.translate(width * .22f + v[0] / 1080f * width * .56f, v[1] / 1920f * height); c.rotate(v[2])
+                    val w = width * .09f * v[3]; c.drawRect(-w, -w * 1.4f, w, w * 1.4f, q); c.restore()
+                }
+            }
+        }
+        addView(icon, LinearLayout.LayoutParams(dp(68), dp(68)))
+        addView(label(name).apply { gravity = Gravity.CENTER })
+        setOnClickListener { f(); ui() }
+    }
+    private fun tiles(box: LinearLayout, items: List<View>) {
+        val r = LinearLayout(this); items.forEach { r.addView(it) }
+        box.addView(HorizontalScrollView(this).apply { addView(r) })
+    }
+    private fun head(box: LinearLayout, t: String) = box.addView(label(t).apply { textSize = 16f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD })
+    private fun style(bg: Int, fx: Int, lay: Int, glow: Float, color: Int) {
+        engine.backdrop = bg; engine.effect = fx; engine.light = glow; engine.lightColor = color; engine.front = false; engine.arrange(lay)
+    }
+    private fun shuffle() = style((1..5).random(), (0..4).random(), (0..4).random(), (0..6).random() / 10f, (0..3).random())
+    private fun resetAll() = sheet("Atur ulang?", "Susunan dan efek kembali ke awal.", "Atur ulang" to {
+        engine.backdrop = 0; engine.effect = 0; engine.light = 0f; engine.vignette = 0f; engine.glass = 1f; engine.caption = ""
+        engine.front = true; engine.layout = -1; engine.panels.forEach { it.reset(); it.sticker = 0 }; ui()
+    })
     private fun ui() {
+        bar.removeAllViews()
+        bar.addView(chip("▯ " + RATIOS[ratio].first + " ⇅", false) { ratio = (ratio + 1) % RATIOS.size; ui() })
+        bar.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
+        bar.addView(chip("⤨ Acak", false) { shuffle(); ui() })
+        bar.addView(chip(if (engine.paused) "▶" else "❚❚", false) { engine.paused = !engine.paused; ui() }, LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dp(8) })
         body.removeAllViews()
-        row(body, listOf("Lagu", "Posisi", "Efek", "Stiker", "Gambar"), tab) { tab = it; if (it != 4) brush = 0 }
         val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        body.addView(ScrollView(this).apply { addView(box) }, LinearLayout.LayoutParams(-1, dp(190)))
+        body.addView(ScrollView(this).apply { addView(box) }, LinearLayout.LayoutParams(-1, dp(220)))
         val n = engine.selected
         when (tab) {
             0 -> {
-                box.addView(label("Playlist · panel ${engine.panels.size}/${PosterConfig.MAX_PANEL}"))
-                PosterConfig.playlist.forEach { s ->
-                    val shown = engine.panels.find { it.song == s }
-                    box.addView(chip(s.title + if (shown != null) "  ✓" else "  ＋", shown != null) {
-                        if (shown != null) { engine.panels.remove(shown); engine.selected = engine.panels.firstOrNull() }
-                        else if (!engine.add(s)) Toast.makeText(this, "Maksimal 6 panel", Toast.LENGTH_SHORT).show()
-                        ui() }.apply {
-                        text = (if (shown != null) "✓  " else "＋  ") + s.title + "\n     " + s.artist
-                        gravity = Gravity.CENTER_VERTICAL; setTextColor(if (shown != null) accent else Color.WHITE)
-                        background = GradientDrawable().apply { cornerRadius = dp(14).toFloat(); setColor(0xFF15171E.toInt()); if (shown != null) setStroke(dp(1), accent) }
-                    }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(6) })
-                }
-                box.addView(chip("Tambah lagu dari HP", false) { pick("audio/*", 2) })
-            }
-            1 -> if (n != null) {
-                row(box, listOf("Geser", "Miringkan"), if (tiltMode) 1 else 0) { tiltMode = it == 1 }
-                slider(box, "Miring ↔", -65f, 65f, n.ry) { n.ry = it }; slider(box, "Miring ↕", -65f, 65f, n.rx) { n.rx = it }
-                slider(box, "Putar", -180f, 180f, n.rz) { n.rz = it }; slider(box, "Ukuran", .5f, 1.6f, n.s) { n.s = it }
-                row(box, listOf("Atur ulang"), -1) { n.reset() }
-            }
-            2 -> {
-                box.addView(label("Warna")); row(box, listOf("Normal", "Tajam", "Hangat", "Dramatis"), engine.effect) { engine.effect = it }
-                box.addView(label("Animasi panel")); row(box, listOf("Diam", "Melayang", "Ayun", "Denyut"), engine.anim) { engine.anim = it }
-                slider(box, "Kecepatan", 1f, 8f, engine.speed) { engine.speed = it }
-                box.addView(label("Kilap panel")); row(box, listOf("Nyala", "Mati"), if (engine.shine) 0 else 1) { engine.shine = it == 0 }
-            }
-            3 -> if (n != null) {
-                box.addView(label("Stiker panel terpilih")); row(box, listOf("Tanpa", "Bintang", "Hati", "Bunga", "Mahkota", "Petir"), n.sticker) { n.sticker = it }
-                box.addView(label("Sudut")); row(box, listOf("Kiri atas", "Kanan atas", "Kiri bawah", "Kanan bawah"), n.corner) { n.corner = it }
-                row(box, listOf("Pakai di semua panel"), -1) { engine.panels.forEach { it.sticker = n.sticker; it.corner = n.corner } }
-            }
-            4 -> {
-                row(box, listOf("Unggah gambar"), -1) { pickImage() }
+                head(box, "Latar")
+                val names = listOf("Foto", "Konser", "Kamar", "Hujan", "Kota", "Laut")
+                tiles(box, names.mapIndexed { i, s -> tile(s, engine.backdrop == i, if (i == 0) 0xFF22262B.toInt() else PosterEngine.BACKDROPS[i], emptyList()) { engine.backdrop = i; engine.front = i == 0 } })
+                row(box, listOf("Unggah gambar"), -1) { engine.backdrop = 0; pickImage() }
                 row(box, listOf("Karakter di atas panel", "Background biasa"), if (engine.front) 0 else 1) { engine.front = it == 0 }
-                box.addView(label("Gyro")); row(box, listOf("Aktif", "Nonaktif"), if (engine.gyro) 0 else 1) { engine.gyro = it == 0 }
                 (status.parent as? ViewGroup)?.removeView(status); box.addView(status)
                 row(box, listOf("Atur panel", "Kuas hapus", "Pulihkan"), brush) { brush = it }
                 slider(box, "Kuas", 10f, 120f, brushSize) { brushSize = it }
                 row(box, listOf("Utuh", "Penuhi layar"), if (engine.cover) 1 else 0) { engine.cover = it == 1 }
                 slider(box, "Zoom", .5f, 3f, engine.zoom) { engine.zoom = it }; slider(box, "Naik turun", 0f, 1f, engine.posY) { engine.posY = it }
             }
+            1 -> {
+                head(box, "Gaya siap")
+                val none = emptyList<FloatArray>()
+                fun shape(l: Int, count: Int) = List(count) { PosterEngine.place(l, it, count) }
+                tiles(box, listOf(
+                    tile("Acak", false, 0xFF22262B.toInt(), none) { shuffle() },
+                    tile("Konser", false, PosterEngine.BACKDROPS[1], shape(3, 3)) { style(1, 1, 3, .3f, 0) },
+                    tile("Kamar", false, PosterEngine.BACKDROPS[2], shape(3, 2)) { style(2, 2, 3, .3f, 1) },
+                    tile("Hujan", false, PosterEngine.BACKDROPS[3], shape(4, 1)) { style(3, 3, 4, .2f, 2) },
+                    tile("Kota", false, PosterEngine.BACKDROPS[4], shape(2, 3)) { style(4, 1, 2, .2f, 3) }))
+                box.addView(label("Ketuk kartu untuk mengubahnya"))
+                head(box, "Susunan")
+                tiles(box, listOf("Kisi", "Rak", "Menara", "Utama", "Lingkar").mapIndexed { l, s ->
+                    tile(s, engine.layout == l, 0xFF22262B.toInt(), List(6) { PosterEngine.place(l, it, 6) }) { engine.arrange(l) } })
+                if (n != null) {
+                    row(box, listOf("Geser", "Miringkan"), if (tiltMode) 1 else 0) { tiltMode = it == 1 }
+                    slider(box, "Miring ↔", -65f, 65f, n.ry) { n.ry = it }; slider(box, "Miring ↕", -65f, 65f, n.rx) { n.rx = it }
+                    slider(box, "Putar", -180f, 180f, n.rz) { n.rz = it }; slider(box, "Ukuran", .4f, 1.6f, n.s) { n.s = it }
+                }
+            }
+            2 -> {
+                head(box, "Kaca")
+                slider(box, "Kepekatan", .35f, 1f, engine.glass) { engine.glass = it }
+                row(box, listOf("Kilap nyala", "Kilap mati"), if (engine.shine) 0 else 1) { engine.shine = it == 0 }
+            }
+            3 -> {
+                head(box, "Cahaya")
+                slider(box, "Terang", 0f, 1f, engine.light) { engine.light = it }
+                row(box, listOf("Putih", "Senja", "Biru", "Merah muda"), engine.lightColor) { engine.lightColor = it }
+                row(box, listOf("Gyro aktif", "Gyro mati"), if (engine.gyro) 0 else 1) { engine.gyro = it == 0 }
+            }
+            4 -> {
+                head(box, "Film"); row(box, listOf("Normal", "Tajam", "Hangat", "Dramatis", "Mono"), engine.effect) { engine.effect = it }
+                slider(box, "Vinyet", 0f, 1f, engine.vignette) { engine.vignette = it }
+                head(box, "Animasi panel"); row(box, listOf("Diam", "Melayang", "Ayun", "Denyut"), engine.anim) { engine.anim = it }
+                slider(box, "Kecepatan", 1f, 8f, engine.speed) { engine.speed = it }
+            }
+            5 -> {
+                head(box, "Teks")
+                box.addView(EditText(this).apply {
+                    setText(engine.caption); hint = "Tulis judul poster"; setTextColor(Color.WHITE); setHintTextColor(0xFF777777.toInt()); isSingleLine = true
+                    addTextChangedListener(object : android.text.TextWatcher {
+                        override fun afterTextChanged(e: android.text.Editable) { engine.caption = e.toString() }
+                        override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+                        override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+                    })
+                })
+                slider(box, "Ukuran", 36f, 140f, engine.captionSize) { engine.captionSize = it }
+                slider(box, "Posisi", 0f, 1f, engine.captionY) { engine.captionY = it }
+                row(box, listOf("Logo tampil", "Logo sembunyi"), if (engine.brand) 0 else 1) { engine.brand = it == 0 }
+            }
+            6 -> if (n != null) {
+                head(box, "Stiker panel terpilih"); row(box, listOf("Tanpa", "Bintang", "Hati", "Bunga", "Mahkota", "Petir"), n.sticker) { n.sticker = it }
+                row(box, listOf("Kiri atas", "Kanan atas", "Kiri bawah", "Kanan bawah"), n.corner) { n.corner = it }
+                row(box, listOf("Pakai di semua panel"), -1) { engine.panels.forEach { it.sticker = n.sticker; it.corner = n.corner } }
+            }
+            7 -> {
+                head(box, "Lagu · ${engine.panels.size}/${PosterConfig.MAX_PANEL}")
+                box.addView(chip("Tambah lagu dari HP", false) { pick("audio/*", 2) })
+                PosterConfig.playlist.forEach { s ->
+                    val shown = engine.panels.find { it.song == s }
+                    box.addView(chip((if (shown != null) "✓  " else "＋  ") + s.title, shown != null) {
+                        if (shown != null) { engine.panels.remove(shown); engine.selected = engine.panels.firstOrNull() }
+                        else if (!engine.add(s)) Toast.makeText(this, "Maksimal 6 panel", Toast.LENGTH_SHORT).show()
+                        ui()
+                    }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
+                }
+            }
         }
-        body.addView(chip("Simpan", true) { saveSheet() }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+        val tabs = LinearLayout(this)
+        listOf("▣\nLatar", "⊞\nSusun", "≋\nKaca", "☼\nCahaya", "◑\nFilm", "T\nTeks", "★\nStiker", "♫\nLagu").forEachIndexed { i, t ->
+            tabs.addView(label(t).apply { gravity = Gravity.CENTER; textSize = 12f; setTextColor(if (i == tab) Color.WHITE else 0xFF777C85.toInt()); setOnClickListener { tab = i; if (i != 0) brush = 0; ui() } }, LinearLayout.LayoutParams(0, -2, 1f))
+        }
+        body.addView(tabs)
     }
-
     private fun saveSheet() = sheet("Simpan poster", "Pilih hasil yang kamu mau.",
-        "Download ke Galeri" to { savePng() },
+        "Download ke Galeri" to { savePng(false) },
         "Live Wallpaper" to {
             engine.save()
             startActivity(Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER).putExtra(WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT, ComponentName(this, PosterWallpaper::class.java)))
         })
-    private fun savePng() {
+    private fun savePng(share: Boolean) {
         runCatching {
-            val out = Bitmap.createBitmap(1080, 1920, Bitmap.Config.ARGB_8888); val keep = engine.selected
-            engine.selected = null; engine.render(Canvas(out), now()); engine.selected = keep
+            val out = Bitmap.createBitmap(1080, RATIOS[ratio].second, Bitmap.Config.ARGB_8888); val keep = engine.selected
+            engine.selected = null; draw(Canvas(out), now()); engine.selected = keep
             val v = ContentValues().apply {
                 put(MediaStore.Images.Media.DISPLAY_NAME, "mivio-poster-${System.currentTimeMillis()}.png")
                 put(MediaStore.Images.Media.MIME_TYPE, "image/png")
@@ -165,6 +257,7 @@ class PosterActivity : Activity() {
             }
             val uri = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v)!!
             contentResolver.openOutputStream(uri)!!.use { out.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            if (share) startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("image/png").putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), "Bagikan poster"))
         }.onSuccess { Toast.makeText(this, "Tersimpan di Galeri", Toast.LENGTH_SHORT).show() }
             .onFailure { Toast.makeText(this, "Gagal: ${it.message}", Toast.LENGTH_LONG).show() }
     }
@@ -203,9 +296,13 @@ class PosterActivity : Activity() {
         private var k = 1f; private var ox = 0f; private var oy = 0f
         private var lx = 0f; private var ly = 0f; private var dist = 0f; private var angle = 0f
         override fun onDraw(c: Canvas) {
-            k = min(width / 1080f, height / 1920f); ox = (width - 1080 * k) / 2; oy = (height - 1920 * k) / 2
-            c.save(); c.translate(ox, oy); c.scale(k, k); engine.render(c, now()); c.restore()
-            postInvalidateDelayed(33)
+            val h = RATIOS[ratio].second; val m = h / 1920f
+            val fit = min(width / 1080f, height / h.toFloat())
+            val left = (width - 1080 * fit) / 2; val top = (height - h * fit) / 2
+            // koordinat sentuh memakai ruang poster 1080x1920
+            k = fit * m; ox = left + (1080 - 1080 * m) / 2 * fit; oy = top
+            c.save(); c.translate(left, top); c.scale(fit, fit); draw(c, now()); c.restore()
+            postInvalidateDelayed(16)
         }
         private fun paint(x: Float, y: Float) {
             val box = engine.box(); val s = box.width() / engine.source.width
@@ -221,7 +318,7 @@ class PosterActivity : Activity() {
             val d = if (two) hypot(e.getX(1) - e.getX(0), e.getY(1) - e.getY(0)) else 0f
             val a = if (two) Math.toDegrees(atan2(e.getY(1) - e.getY(0), e.getX(1) - e.getX(0)).toDouble()).toFloat() else 0f
             when (e.actionMasked) {
-                MotionEvent.ACTION_DOWN -> engine.hit(x, y, now())?.let { engine.selected = it; engine.panels.remove(it); engine.panels.add(it) } ?: return false
+                MotionEvent.ACTION_DOWN -> engine.hit(x, y, engine.clock(now()))?.let { engine.selected = it; engine.panels.remove(it); engine.panels.add(it) } ?: return false
                 MotionEvent.ACTION_MOVE -> engine.selected?.let { n ->
                     if (two) { if (dist > 0) { n.s = (n.s * d / dist).coerceIn(.5f, 1.6f); n.rz += (a - angle + 540) % 360 - 180 } }
                     else if (tiltMode) { n.ry = (n.ry + (x - lx) * .25f).coerceIn(-65f, 65f); n.rx = (n.rx - (y - ly) * .25f).coerceIn(-65f, 65f) }
