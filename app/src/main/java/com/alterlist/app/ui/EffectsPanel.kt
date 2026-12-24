@@ -158,26 +158,27 @@ private fun PresetGrid(selected: FxPreset?) {
 @Composable
 private fun PresetCard(p: FxPreset, selected: Boolean, modifier: Modifier) {
     val st = styleOf(p)
-    val border by animateColorAsState(if (selected) Color.White else Color.Transparent, label = "presetBorder")
-    val shape = RoundedCornerShape(18.dp)
+    // kartu netral gelap tanpa gradasi warna-warni: terpilih ditandai garis putih tipis dan permukaan sedikit lebih terang
+    val border by animateColorAsState(if (selected) Color.White.copy(alpha = 0.85f) else Color.White.copy(alpha = 0.06f), label = "presetBorder")
+    val fill by animateColorAsState(if (selected) Color(0xFF212125) else Color(0xFF151517), label = "presetFill")
+    val shape = RoundedCornerShape(20.dp)
     Column(
         modifier
-            .height(108.dp)
+            .height(104.dp)
             .clip(shape)
-            .background(Brush.linearGradient(listOf(st.a, st.b)))
-            .border(2.dp, border, shape)
+            .background(fill)
+            .border(1.dp, border, shape)
             .bounceClick { AudioFx.applyPreset(p) }
-            .padding(14.dp),
+            .padding(horizontal = 16.dp, vertical = 14.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(34.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
-                Ic(st.icon, tint = Color.White, size = 20.dp)
-            }
+            Ic(st.icon, tint = if (selected) Color.White else Color(0xFFB4B4BA), size = 22.dp)
             Spacer(Modifier.weight(1f))
-            if (selected) Ic(R.drawable.ic_check, tint = Color.White, size = 20.dp)
+            if (selected) Ic(R.drawable.ic_check, tint = Color.White, size = 18.dp)
         }
         Spacer(Modifier.weight(1f))
-        Text(p.label, style = T.title.copy(fontWeight = FontWeight.Bold), color = Color.White, maxLines = 1)
+        Text(p.label, style = T.title.copy(fontWeight = FontWeight.SemiBold), color = Color.White, maxLines = 1)
+        Text(st.tagline, style = T.tiny, color = Color(0xFF8E8E94), maxLines = 1, modifier = Modifier.padding(top = 2.dp))
     }
 }
 

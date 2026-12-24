@@ -294,14 +294,14 @@ class MochyPosterFrame {
     var bottomPx by androidx.compose.runtime.mutableFloatStateOf(0f)
 }
 
-// Lebar poster: lingkaran sebesar mungkin, tapi menyisakan sekitar 150dp di bawahnya untuk lirik dan kredit (tinggi lingkaran = 1.24 x lebar).
+// Lebar poster: lingkaran tidak boleh terlalu besar; sisakan sekitar 235dp di bawahnya untuk lirik dan kredit (tinggi lingkaran = 1.24 x lebar).
 // Sebelumnya memakai aturan "tablet" Mochy (h * 0.48) yang membuat lingkaran terlalu kecil dan ruang di bawahnya kosong.
 @Composable
 private fun posterUnit(w: Dp, frame: MochyPosterFrame): Dp {
     val density = androidx.compose.ui.platform.LocalDensity.current
     if (frame.bottomPx <= 0f) return w
     val bottom = with(density) { frame.bottomPx.toDp() }
-    return minOf(w, ((bottom - 150.dp) / 1.24f).coerceAtLeast(160.dp))
+    return minOf(w, ((bottom - 235.dp) / 1.24f).coerceAtLeast(150.dp))
 }
 
 /** Lingkaran sampul besar dari pojok kiri atas, persis angka PosterPlayerStyle Mochy (potret): pusat (0.13, 0.06), jari-jari 1.14. */

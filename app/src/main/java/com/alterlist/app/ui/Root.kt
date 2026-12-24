@@ -224,6 +224,7 @@ private fun MainShell(ui: UiController) {
     androidx.compose.runtime.CompositionLocalProvider(
         LocalDownloadedIds provides downloadedIds,
         com.alterlist.app.mochy.LocalGlassState provides glassState,
+        LocalNavCovered provides expanded,
         LocalNowPlayingId provides playerState.current?.id,
         LocalIsPlaying provides playerState.isPlaying,
     ) {

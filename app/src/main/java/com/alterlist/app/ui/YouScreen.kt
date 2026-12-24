@@ -10,6 +10,7 @@ import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -83,50 +84,74 @@ fun YouScreen(padding: PaddingValues) {
         remember(lib.stats) {
             lib.stats.values.groupBy { it.song.artist }.mapValues { e -> e.value.sumOf { it.count } }.maxByOrNull { it.value }?.key
         }
+    val ui = LocalUi.current
+    val cardNumber = remember(name) { "MIVIO-" + (name.hashCode().toLong() and 0xFFFFFFL).toString(16).uppercase().padStart(6, '0') }
     LazyColumn(
         contentPadding =
             PaddingValues(
-                start = 20.dp,
-                end = 20.dp,
                 top = padding.calculateTopPadding() + 14.dp,
                 bottom = padding.calculateBottomPadding() + 28.dp,
             ),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         item {
-            // pengaturan dipindah ke sini dari avatar Beranda
-            val ui = LocalUi.current
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("Kamu", style = T.screen, color = Color.White, modifier = Modifier.weight(1f))
                 IconBtn(com.alterlist.app.R.drawable.ic_settings, { ui.navigate(Route.Settings) }, tint = Color.White)
             }
         }
         item {
-            MivioTicket(
+            // kartu 3D dari source kiriman pengguna (card/MivioCard.kt): kartu menebal, miring mengikuti sentuhan dan giroskop,
+            // ketuk untuk membalik. Latar MIVIO bergerak ada di belakangnya.
+            com.alterlist.app.card.MivioCardStage(
+                avatar = { mod -> ProfileAvatar(account.photo, name, 85.dp, mod) },
                 name = name,
-                photo = account.photo,
-                tag = if (account.mode == AccountMode.GOOGLE) "GOOGLE" else "TAMU",
-                streak = lib.streak,
-                best = lib.streakBest,
-                plays = plays,
-                liked = lib.liked.size,
-                onEdit = { editing = true },
+                date = "${lib.streak} hari beruntun",
+                userId = cardNumber,
             )
         }
-        item { StreakCard() }
         item {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(
+                "Apa yang ingin kamu lakukan?",
+                style = T.title.copy(fontSize = 22.sp, fontWeight = FontWeight.Bold),
+                color = Color.White,
+                modifier = Modifier.padding(horizontal = 20.dp),
+            )
+        }
+        item {
+            Row(Modifier.padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                ActionTile("Pengaturan", com.alterlist.app.R.drawable.ic_settings, Modifier.weight(1f)) { ui.navigate(Route.Settings) }
+                ActionTile("Statistik", com.alterlist.app.R.drawable.ic_chart, Modifier.weight(1f)) { ui.navigate(Route.Stats) }
+            }
+        }
+        item {
+            Row(Modifier.padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                ActionTile("Rekap musikmu", com.alterlist.app.R.drawable.ic_history, Modifier.weight(1f)) { ui.navigate(Route.Story) }
+                ActionTile("Edit profil", com.alterlist.app.R.drawable.ic_user, Modifier.weight(1f)) { editing = true }
+            }
+        }
+        item { StreakCard(Modifier.padding(horizontal = 20.dp)) }
+        item {
+            Text(
+                "Aktivitasmu",
+                style = T.title.copy(fontSize = 22.sp, fontWeight = FontWeight.Bold),
+                color = Color.White,
+                modifier = Modifier.padding(horizontal = 20.dp),
+            )
+        }
+        item {
+            Row(Modifier.padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 StatTile("Lagu diputar", plays.toString(), Modifier.weight(1f))
                 StatTile("Disukai", lib.liked.size.toString(), Modifier.weight(1f))
             }
         }
         item {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(Modifier.padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 StatTile("Diunduh", lib.downloads.size.toString(), Modifier.weight(1f))
                 StatTile("Playlist", lib.playlists.size.toString(), Modifier.weight(1f))
             }
         }
-        if (topArtist != null) item { StatTile("Artis paling sering kamu putar", topArtist, Modifier.fillMaxWidth()) }
+        if (topArtist != null) item { StatTile("Artis paling sering kamu putar", topArtist, Modifier.padding(horizontal = 20.dp).fillMaxWidth()) }
     }
     if (editing) {
         Dialog(onDismissRequest = { editing = false }, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
@@ -149,11 +174,28 @@ fun YouScreen(padding: PaddingValues) {
 @Composable
 private fun StatTile(label: String, value: String, modifier: Modifier = Modifier) {
     Column(
-        modifier.clip(RoundedCornerShape(Skin.cardCorner)).background(AlterColors.Surface2).skinCard().padding(horizontal = 16.dp, vertical = 14.dp),
+        modifier.clip(RoundedCornerShape(20.dp)).background(Color(0xFF141416)).padding(horizontal = 18.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Text(value, style = T.screen.copy(fontSize = 24.sp), color = Color.White, maxLines = 1)
         Text(label, style = T.small, color = AlterColors.Sub, maxLines = 2)
+    }
+}
+
+/** Ubin aksi gaya layar profil Mochy: ikon di kiri atas, label di kiri bawah. */
+@Composable
+private fun ActionTile(label: String, icon: Int, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Column(
+        modifier
+            .height(112.dp)
+            .clip(RoundedCornerShape(24.dp))
+            .background(Color(0xFF141416))
+            .clickable(onClick = onClick)
+            .padding(18.dp),
+        verticalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Ic(icon, tint = Color.White, size = 26.dp)
+        Text(label, style = T.title, color = Color.White, maxLines = 1)
     }
 }
 

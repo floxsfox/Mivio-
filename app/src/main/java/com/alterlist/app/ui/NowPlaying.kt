@@ -226,7 +226,7 @@ fun NowPlayingScreen(state: PlayerUiState, onClose: () -> Unit) {
                                 } else {
                                     ArtworkPane(song, state.isPlaying, npStyle)
                                 }
-                            Panel.LYRICS -> Box(Modifier.padding(horizontal = edge)) { LyricsGlass(song) { LyricsPanel(song, state.positionMs) } }
+                            Panel.LYRICS -> Box(Modifier.fillMaxSize()) // isi lirik ada di LyricsPage (overlay layar penuh)
                             Panel.QUEUE -> Box(Modifier.padding(horizontal = edge)) { QueuePanel(state) }
                         }
                     }
@@ -365,6 +365,15 @@ fun NowPlayingScreen(state: PlayerUiState, onClose: () -> Unit) {
                     }
                 }
                 Spacer(Modifier.height(8.dp))
+            }
+            // halaman lirik penuh (meniru layar lirik Mochy): menutupi pemutar; tutup lewat pegangan, tarik ke bawah, atau Back
+            androidx.compose.animation.AnimatedVisibility(
+                visible = panel == Panel.LYRICS,
+                enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(260)) +
+                    androidx.compose.animation.slideInVertically(androidx.compose.animation.core.tween(320)) { it / 14 },
+                exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(200)),
+            ) {
+                LyricsPage(song, state, onClose = { panel = Panel.NONE })
             }
         }
     }
@@ -570,6 +579,66 @@ private fun WaveCandyPane(songId: String, playing: Boolean, palette: CoverPalett
     }
 }
 
+/**
+ * Halaman lirik penuh, meniru layar lirik Mochy: latar sampul yang diburamkan, kepala kecil (sampul, judul, artis),
+ * lirik besar rata kiri; baris aktif tajam dan terang, baris lain makin buram dan redup menurut jaraknya dari baris aktif.
+ */
+@Composable
+private fun LyricsPage(song: Song, state: PlayerUiState, onClose: () -> Unit) {
+    val app = AlterApp.instance
+    val dominant by rememberDominantColor(song.thumbnail, Color(0xFF3A1214))
+    var drag by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(AlterColors.Bg)
+            .pointerInput(Unit) { detectTapGestures { } },
+    ) {
+        // latar: sampul diburamkan lalu digelapkan; di Android 11 ke bawah cukup gradasi warna sampul
+        if (android.os.Build.VERSION.SDK_INT >= 31) {
+            Artwork(song.thumbnail, Modifier.fillMaxSize().blur(80.dp).graphicsLayer { alpha = 0.9f }, androidx.compose.ui.graphics.RectangleShape, px = 300)
+        }
+        Box(
+            Modifier.fillMaxSize().background(
+                Brush.verticalGradient(listOf(dominant.copy(alpha = 0.55f), Color.Black.copy(alpha = 0.45f), Color.Black.copy(alpha = 0.72f))),
+            ),
+        )
+        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+            // kepala: pegangan tarik, sampul kecil, judul dan artis; tarik ke bawah atau ketuk pegangan untuk menutup
+            Column(
+                Modifier.pointerInput(Unit) {
+                    detectVerticalDragGestures(
+                        onDragEnd = {
+                            if (drag > 140f) onClose()
+                            drag = 0f
+                        },
+                        onDragCancel = { drag = 0f },
+                    ) { change, dy ->
+                        change.consume()
+                        drag = (drag + dy).coerceAtLeast(0f)
+                    }
+                },
+            ) {
+                Box(Modifier.fillMaxWidth().height(28.dp).clickable(onClick = onClose), contentAlignment = Alignment.Center) {
+                    Box(Modifier.width(48.dp).height(5.dp).clip(RoundedCornerShape(3.dp)).background(Color.White.copy(alpha = 0.55f)))
+                }
+                Row(Modifier.fillMaxWidth().padding(start = 28.dp, end = 12.dp, top = 8.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Artwork(song.thumbnail, Modifier.size(64.dp), RoundedCornerShape(14.dp), px = 200)
+                    Spacer(Modifier.width(16.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(song.title, style = T.title.copy(fontSize = 20.sp), color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(song.artist, style = T.body, color = Color.White.copy(alpha = 0.62f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    IconBtn(if (state.isPlaying) R.drawable.ic_pause else R.drawable.ic_play, { app.player.togglePlay() }, tint = Color.White, size = 26.dp)
+                }
+            }
+            Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 28.dp)) {
+                LyricsPanel(song, state.positionMs)
+            }
+        }
+    }
+}
+
 @Composable
 private fun LyricsPanel(song: Song, positionMs: Long) {
     val app = AlterApp.instance
@@ -604,7 +673,19 @@ private fun LyricsPanel(song: Song, positionMs: Long) {
             val stagger = remember(lyrics) { LyricsStagger(lyrics.lines.size) }
             LaunchedEffect(stagger) { stagger.run() }
             Column(Modifier.fillMaxSize()) {
-                androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
+                androidx.compose.foundation.layout.BoxWithConstraints(
+                    Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+                        .drawWithContent {
+                            drawContent()
+                            drawRect(
+                                Brush.verticalGradient(0f to Color.Transparent, 0.07f to Color.Black, 0.74f to Color.Black, 1f to Color.Transparent),
+                                blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
+                            )
+                        },
+                ) {
                     val viewportPx = with(androidx.compose.ui.platform.LocalDensity.current) { maxHeight.toPx() }
                     // Gulir otomatis: baris aktif selalu diletakkan sedikit di atas tengah layar, dihitung dari ukuran
                     // barisnya yang sebenarnya (baris panjang yang terlipat pun pas). Ruang kosong setengah layar di atas dan
@@ -633,12 +714,42 @@ private fun LyricsPanel(song: Song, positionMs: Long) {
                     ) {
                         itemsIndexed(lyrics.lines) { i, line ->
                             val current = i == index
+                            // Tahap blur dan keredupan menurut jarak dari baris aktif, mengikuti lineLook Mochy:
+                            // aktif tajam, tetangganya sedikit buram, sisanya lebih buram; baris sebelumnya paling redup.
+                            val dist = if (!lyrics.synced) 0 else if (index < 0) i + 1 else kotlin.math.abs(i - index)
+                            val lineBlur by androidx.compose.animation.core.animateDpAsState(
+                                when { !lyrics.synced || dist == 0 -> 0.dp; dist == 1 -> 2.dp; else -> 4.dp },
+                                androidx.compose.animation.core.tween(350),
+                                label = "lineBlur",
+                            )
+                            val lineAlpha by androidx.compose.animation.core.animateFloatAsState(
+                                when {
+                                    !lyrics.synced || current -> 1f
+                                    i == index + 1 -> 0.5f
+                                    i < index -> 0.26f
+                                    else -> 0.38f
+                                },
+                                androidx.compose.animation.core.tween(350),
+                                label = "lineAlpha",
+                            )
+                            val lineScale by androidx.compose.animation.core.animateFloatAsState(
+                                when { !lyrics.synced || current -> 1f; i == index + 1 -> 0.98f; else -> 0.93f },
+                                androidx.compose.animation.core.tween(350),
+                                label = "lineScale",
+                            )
                             Column(
                                 Modifier
                                     .fillMaxWidth()
-                                    .graphicsLayer { translationY = stagger.lagOf(i) }
+                                    .graphicsLayer {
+                                        translationY = stagger.lagOf(i)
+                                        scaleX = lineScale
+                                        scaleY = lineScale
+                                        alpha = lineAlpha
+                                        transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f)
+                                    }
+                                    .blur(lineBlur, androidx.compose.ui.draw.BlurredEdgeTreatment.Unbounded)
                                     .then(if (lyrics.synced) Modifier.clickable { app.player.seekTo(line.timeMs) } else Modifier)
-                                    .padding(vertical = 9.dp),
+                                    .padding(vertical = 12.dp),
                             ) {
                                 LyricText(
                                     lyrics,
@@ -647,21 +758,19 @@ private fun LyricsPanel(song: Song, positionMs: Long) {
                                     smooth,
                                     settings.lyricOffsetMs,
                                     T.hero.copy(
-                                        fontSize = if (current) 25.sp else 22.sp,
-                                        lineHeight = 30.sp,
-                                        // baris aktif bercahaya lembut (animasi glow ala Mochy, versi sederhana)
-                                        shadow = if (current) androidx.compose.ui.graphics.Shadow(Color.White.copy(alpha = 0.55f), androidx.compose.ui.geometry.Offset.Zero, 26f) else null,
+                                        fontSize = 32.sp,
+                                        lineHeight = 40.sp,
+                                        shadow = if (current) androidx.compose.ui.graphics.Shadow(Color.White.copy(alpha = 0.32f), androidx.compose.ui.geometry.Offset.Zero, 20f) else null,
                                     ),
-                                    if (!lyrics.synced) Color.White.copy(alpha = 0.9f) else if (current) Color.White else Color.White.copy(alpha = 0.42f),
+                                    Color.White,
                                 )
                                 val tr = translated?.getOrNull(i)?.trim()
                                 if (!tr.isNullOrBlank()) {
-                                    // terjemahan: putih pucat dan dikurung supaya beda jelas dari lirik aslinya
                                     Text(
                                         if (tr.startsWith("(")) tr else "($tr)",
-                                        style = T.title.copy(fontSize = 16.sp, lineHeight = 21.sp),
-                                        color = Color(0xFFE6E6EA).copy(alpha = if (current || !lyrics.synced) 0.78f else 0.40f),
-                                        modifier = Modifier.padding(top = 2.dp),
+                                        style = T.title.copy(fontSize = 17.sp, lineHeight = 23.sp),
+                                        color = Color(0xFFE6E6EA).copy(alpha = 0.78f),
+                                        modifier = Modifier.padding(top = 4.dp),
                                     )
                                 }
                             }
@@ -675,24 +784,6 @@ private fun LyricsPanel(song: Song, positionMs: Long) {
                 Text("Lirik tidak tersedia", style = T.body, color = Color.White.copy(alpha = 0.75f), textAlign = TextAlign.Center)
             }
     }
-}
-
-/**
- * Wadah panel lirik: kaca bening berwarna sampul. Warna diturunkan dari sampul lagu (dua warna palet, sangat tipis),
- * ditambah tepi terang di atas yang memudar ke bawah, supaya terbaca sebagai kaca dan bukan kotak berwarna.
- */
-@Composable
-private fun LyricsGlass(song: Song, content: @Composable () -> Unit) {
-    val palette = rememberCoverPalette(song.thumbnail)
-    val shape = RoundedCornerShape(28.dp)
-    Box(
-        Modifier
-            .fillMaxSize()
-            .padding(horizontal = 8.dp, vertical = 4.dp)
-            .clip(shape)
-            .background(Brush.verticalGradient(listOf(palette.primary.copy(alpha = 0.34f), palette.secondary.copy(alpha = 0.18f))))
-            .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.24f), Color.White.copy(alpha = 0.04f))), shape),
-    ) { content() }
 }
 
 @Composable

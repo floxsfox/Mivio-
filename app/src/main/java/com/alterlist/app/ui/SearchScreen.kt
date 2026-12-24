@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -355,7 +356,7 @@ fun SearchScreen(padding: PaddingValues, onEntry: (Entry) -> Unit) {
                         }
                     }
                 }
-                item { SearchSectionHeader("Jelajahi semua", ruleAbove = false) }
+                item { SearchSectionHeader("Mood dan genre", ruleAbove = false) }
                 if (!online) {
                     item { EmptyText("Offline") }
                 }
@@ -367,7 +368,7 @@ fun SearchScreen(padding: PaddingValues, onEntry: (Entry) -> Unit) {
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
                                 pair.forEach { cat ->
-                                    MoodTile(cat.title, cat.color.toLong(), emptyList(), { ui.navigate(Route.CategoryPage(cat)) }, Modifier.weight(1f))
+                                    CategoryChip(cat.title, cat.color, { ui.navigate(Route.CategoryPage(cat)) }, Modifier.weight(1f))
                                 }
                                 if (pair.size == 1) Spacer(Modifier.weight(1f))
                             }
@@ -498,5 +499,26 @@ private fun SkeletonRow() {
             ShimmerBox(Modifier.width(190.dp).height(13.dp))
             ShimmerBox(Modifier.width(120.dp).height(11.dp))
         }
+    }
+}
+
+/**
+ * Ubin kategori ala YouTube Music: permukaan gelap rata, garis warna kategori di sisi kiri, judul tebal.
+ * Garis warna datang dari warna kategori dari YouTube Music sendiri, jadi tiap mood dan genre tetap mudah dikenali.
+ */
+@Composable
+private fun CategoryChip(title: String, color: Int, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Row(
+        modifier.height(58.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF1B1B1E)).clickable(onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.width(6.dp).fillMaxHeight().background(Color(color).copy(alpha = 1f)))
+        Text(
+            title,
+            style = T.title.copy(fontSize = 15.sp, fontWeight = FontWeight.Bold, lineHeight = 19.sp),
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 14.dp),
+        )
     }
 }

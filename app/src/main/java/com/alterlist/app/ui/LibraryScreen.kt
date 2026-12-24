@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -35,7 +36,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.dp
 import com.alterlist.app.AlterApp
 import com.alterlist.app.R
@@ -94,45 +97,28 @@ fun LibraryScreen(padding: PaddingValues, onEntry: (Entry) -> Unit) {
 
         when (tab) {
             0 -> {
-                item { ImportEntryRow { ui.importOpen = true } }
+                // empat jalan pintas dalam kartu gelap (gaya Mochy), lalu daftar playlist dengan sampul mosaik
                 item {
-                    LibraryTile(
-                        "Lagu disukai",
-                        "Playlist • ${lib.liked.size} lagu",
-                        null,
-                        RoundedCornerShape(5.dp),
-                        { ui.navigate(Route.Liked) },
-                        leading = { GradientIcon(R.drawable.ic_heart_fill, listOf(AlterColors.Red, Color(0xFF5A0003))) },
-                    )
+                    Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            QuickTile("Lagu disukai", "${lib.liked.size} lagu", R.drawable.ic_heart_fill, Modifier.weight(1f)) { ui.navigate(Route.Liked) }
+                            QuickTile("Riwayat putar", "${lib.recent.size} lagu", R.drawable.ic_history, Modifier.weight(1f)) { ui.navigate(Route.Recent) }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            QuickTile("Di perangkat", "Musik di penyimpanan", R.drawable.ic_phone, Modifier.weight(1f)) { ui.navigate(Route.Local) }
+                            QuickTile("Impor playlist", "Dari Spotify, YouTube", R.drawable.ic_download, Modifier.weight(1f)) { ui.importOpen = true }
+                        }
+                    }
                 }
                 item {
-                    LibraryTile(
-                        "Riwayat putar",
-                        "${lib.recent.size} lagu terakhir",
-                        null,
-                        RoundedCornerShape(5.dp),
-                        { ui.navigate(Route.Recent) },
-                        leading = { GradientIcon(R.drawable.ic_history, listOf(Color(0xFF3A3A3F), Color(0xFF1C1C1F))) },
-                    )
-                }
-                item {
-                    LibraryTile(
-                        "Di perangkat",
-                        "Musik di penyimpanan",
-                        null,
-                        RoundedCornerShape(5.dp),
-                        { ui.navigate(Route.Local) },
-                        leading = { GradientIcon(R.drawable.ic_phone, listOf(Color(0xFF1B6E9C), Color(0xFF0A2A3D))) },
+                    Text(
+                        "Playlistmu",
+                        style = T.title.copy(fontSize = 22.sp, fontWeight = FontWeight.Bold),
+                        modifier = Modifier.padding(start = 16.dp, top = 22.dp, bottom = 6.dp),
                     )
                 }
                 items(lib.playlists) { p ->
-                    LibraryTile(
-                        p.name,
-                        "Playlist • ${p.songs.size} lagu",
-                        p.songs.firstOrNull()?.thumbnail,
-                        RoundedCornerShape(5.dp),
-                        { ui.navigate(Route.LocalPlaylist(p.id)) },
-                    )
+                    PlaylistRow(p.name, p.songs.size, p.songs.take(4).map { it.thumbnail }) { ui.navigate(Route.LocalPlaylist(p.id)) }
                 }
                 if (account.mode == AccountMode.GOOGLE) {
                     item { SectionTitle("Dari YouTube Music") }
@@ -194,6 +180,55 @@ fun LibraryScreen(padding: PaddingValues, onEntry: (Entry) -> Unit) {
             }
         }
         item { Spacer(Modifier.height(24.dp)) }
+    }
+}
+
+/** Jalan pintas koleksi: ikon bulat terang di kiri, judul dan jumlah di kanan. */
+@Composable
+private fun QuickTile(title: String, subtitle: String, icon: Int, modifier: Modifier, onClick: () -> Unit) {
+    Row(
+        modifier.clip(RoundedCornerShape(20.dp)).background(Color(0xFF141416)).clickable(onClick = onClick).padding(14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(40.dp).clip(CircleShape).background(Color(0xFFE5E5EA)), contentAlignment = Alignment.Center) {
+            Ic(icon, tint = Color(0xFF1C1C1E), size = 20.dp)
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, style = T.title.copy(fontSize = 15.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(subtitle, style = T.tiny, color = AlterColors.Sub, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+/** Baris playlist: sampul mosaik 2x2 bila ada empat lagu atau lebih, selain itu sampul lagu pertama. */
+@Composable
+private fun PlaylistRow(name: String, count: Int, thumbs: List<String?>, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(60.dp).clip(RoundedCornerShape(10.dp))) {
+            if (thumbs.size >= 4) {
+                Column(Modifier.fillMaxSize()) {
+                    Row(Modifier.weight(1f)) {
+                        Artwork(thumbs[0], Modifier.weight(1f).fillMaxHeight(), androidx.compose.ui.graphics.RectangleShape, px = 120)
+                        Artwork(thumbs[1], Modifier.weight(1f).fillMaxHeight(), androidx.compose.ui.graphics.RectangleShape, px = 120)
+                    }
+                    Row(Modifier.weight(1f)) {
+                        Artwork(thumbs[2], Modifier.weight(1f).fillMaxHeight(), androidx.compose.ui.graphics.RectangleShape, px = 120)
+                        Artwork(thumbs[3], Modifier.weight(1f).fillMaxHeight(), androidx.compose.ui.graphics.RectangleShape, px = 120)
+                    }
+                }
+            } else {
+                Artwork(thumbs.firstOrNull(), Modifier.fillMaxSize(), androidx.compose.ui.graphics.RectangleShape)
+            }
+        }
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text(name, style = T.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text("Playlist • $count lagu", style = T.small, color = AlterColors.Sub, maxLines = 1)
+        }
     }
 }
 
