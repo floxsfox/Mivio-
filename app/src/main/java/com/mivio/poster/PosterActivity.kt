@@ -1,7 +1,11 @@
 package com.mivio.poster
 
 import android.app.Activity
-import android.app.AlertDialog
+import android.app.Dialog
+import android.content.ContentValues
+import android.content.res.ColorStateList
+import android.graphics.drawable.ColorDrawable
+import android.provider.MediaStore
 import android.app.WallpaperManager
 import android.content.ComponentName
 import android.content.Context
@@ -33,7 +37,7 @@ class PosterActivity : Activity() {
         PosterConfig.playlist.take(PosterConfig.MAX_PANEL).forEach { engine.add(it) }
         engine.selected = engine.panels.getOrNull(1)
         tilt = Tilt(this, engine); stage = Stage(this); status = label("Unggah foto, subjek dipotong otomatis.")
-        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(Color.BLACK); setPadding(dp(12), dp(8), dp(12), dp(12)); fitsSystemWindows = true }
+        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(0xFF0B0C10.toInt()); setPadding(dp(12), dp(8), dp(12), dp(12)); fitsSystemWindows = true }
         val top = LinearLayout(this)
         top.addView(label("Poster ${PosterConfig.BRAND}").apply { textSize = 18f; setTextColor(Color.WHITE) }, LinearLayout.LayoutParams(0, -2, 1f))
         top.addView(chip("✕", false) { close() }, LinearLayout.LayoutParams(dp(44), dp(40)))
@@ -45,14 +49,32 @@ class PosterActivity : Activity() {
     }
     override fun onResume() { super.onResume(); tilt.start() }
     override fun onPause() { super.onPause(); tilt.stop() }
-    private fun close() { AlertDialog.Builder(this).setTitle("Tutup editor?").setMessage("Perubahan yang belum disimpan akan hilang.")
-        .setPositiveButton("Tutup") { _, _ -> finish() }.setNegativeButton("Batal", null).show() }
+    private val accent = 0xFF00E5FF.toInt()
+    private fun close() = sheet("Tutup editor?", "Perubahan yang belum disimpan akan hilang.", "Tutup" to { finish() })
+
+    /** Lembar bawah bergaya Mivio, pengganti dialog bawaan Android. */
+    private fun sheet(title: String, msg: String, vararg actions: Pair<String, () -> Unit>) {
+        val d = Dialog(this); d.requestWindowFeature(Window.FEATURE_NO_TITLE)
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(18), dp(20), dp(16))
+            background = GradientDrawable().apply { cornerRadius = dp(28).toFloat(); setColor(0xFF15171E.toInt()); setStroke(dp(1), 0x26FFFFFF) }
+        }
+        box.addView(label(title).apply { textSize = 20f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD })
+        box.addView(label(msg))
+        (actions.toList() + ("Batal" to {})).forEachIndexed { i, (name, run) ->
+            box.addView(chip(name, i == 0) { d.dismiss(); run() }, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(8) })
+        }
+        d.setContentView(FrameLayout(this).apply { setPadding(dp(12), 0, dp(12), dp(12)); addView(box) })
+        d.window?.apply { setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT)); setGravity(Gravity.BOTTOM) }
+        d.show(); d.window?.setLayout(-1, -2)
+    }
+
     @Deprecated("") override fun onBackPressed() = close()
 
     private fun label(t: String) = TextView(this).apply { text = t; setTextColor(0xFFAAAAAA.toInt()); setPadding(0, dp(6), 0, dp(4)) }
     private fun chip(t: String, on: Boolean, f: () -> Unit) = TextView(this).apply {
         text = t; gravity = Gravity.CENTER; setPadding(dp(12), dp(9), dp(12), dp(9)); setTextColor(if (on) Color.BLACK else Color.WHITE)
-        background = GradientDrawable().apply { setCornerRadius(dp(16).toFloat()); setColor(if (on) Color.WHITE else 0xFF1E1F24.toInt()) }
+        background = GradientDrawable().apply { setCornerRadius(dp(16).toFloat()); setColor(if (on) 0xFF00E5FF.toInt() else 0xFF1A1C23.toInt()) }
         setOnClickListener { f() }
     }
     private fun row(box: LinearLayout, names: List<String>, sel: Int, pick: (Int) -> Unit) {
@@ -63,7 +85,8 @@ class PosterActivity : Activity() {
     private fun slider(box: LinearLayout, name: String, lo: Float, hi: Float, v: Float, set: (Float) -> Unit) {
         val r = LinearLayout(this)
         r.addView(label(name), LinearLayout.LayoutParams(dp(90), -2))
-        r.addView(SeekBar(this).apply { max = 1000; progress = ((v - lo) / (hi - lo) * 1000).toInt()
+        r.addView(SeekBar(this).apply { thumbTintList = ColorStateList.valueOf(accent); progressTintList = ColorStateList.valueOf(accent)
+            max = 1000; progress = ((v - lo) / (hi - lo) * 1000).toInt()
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(s: SeekBar, p: Int, user: Boolean) { if (user) set(lo + (hi - lo) * p / 1000) }
                 override fun onStartTrackingTouch(s: SeekBar) {}
@@ -86,7 +109,11 @@ class PosterActivity : Activity() {
                     box.addView(chip(s.title + if (shown != null) "  ✓" else "  ＋", shown != null) {
                         if (shown != null) { engine.panels.remove(shown); engine.selected = engine.panels.firstOrNull() }
                         else if (!engine.add(s)) Toast.makeText(this, "Maksimal 6 panel", Toast.LENGTH_SHORT).show()
-                        ui() }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(4) })
+                        ui() }.apply {
+                        text = (if (shown != null) "✓  " else "＋  ") + s.title + "\n     " + s.artist
+                        gravity = Gravity.CENTER_VERTICAL; setTextColor(if (shown != null) accent else Color.WHITE)
+                        background = GradientDrawable().apply { cornerRadius = dp(14).toFloat(); setColor(0xFF15171E.toInt()); if (shown != null) setStroke(dp(1), accent) }
+                    }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(6) })
                 }
                 box.addView(chip("Tambah lagu dari HP", false) { pick("audio/*", 2) })
             }
@@ -108,7 +135,7 @@ class PosterActivity : Activity() {
                 row(box, listOf("Pakai di semua panel"), -1) { engine.panels.forEach { it.sticker = n.sticker; it.corner = n.corner } }
             }
             4 -> {
-                row(box, listOf("Unggah gambar"), -1) { pick("image/*", 1) }
+                row(box, listOf("Unggah gambar"), -1) { pickImage() }
                 row(box, listOf("Karakter di atas panel", "Background biasa"), if (engine.front) 0 else 1) { engine.front = it == 0 }
                 box.addView(label("Gyro")); row(box, listOf("Aktif", "Nonaktif"), if (engine.gyro) 0 else 1) { engine.gyro = it == 0 }
                 (status.parent as? ViewGroup)?.removeView(status); box.addView(status)
@@ -121,12 +148,27 @@ class PosterActivity : Activity() {
         body.addView(chip("Simpan", true) { saveSheet() }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
     }
 
-    private fun saveSheet() {
-        AlertDialog.Builder(this).setTitle("Simpan poster").setItems(arrayOf("Download PNG", "Live Wallpaper")) { _, i ->
-            if (i == 0) startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/png").putExtra(Intent.EXTRA_TITLE, "mivio-poster.png"), 3)
-            else { engine.save(); startActivity(Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER).putExtra(WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT, ComponentName(this, PosterWallpaper::class.java))) }
-        }.show()
+    private fun saveSheet() = sheet("Simpan poster", "Pilih hasil yang kamu mau.",
+        "Download ke Galeri" to { savePng() },
+        "Live Wallpaper" to {
+            engine.save()
+            startActivity(Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER).putExtra(WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT, ComponentName(this, PosterWallpaper::class.java)))
+        })
+    private fun savePng() {
+        runCatching {
+            val out = Bitmap.createBitmap(1080, 1920, Bitmap.Config.ARGB_8888); val keep = engine.selected
+            engine.selected = null; engine.render(Canvas(out), now()); engine.selected = keep
+            val v = ContentValues().apply {
+                put(MediaStore.Images.Media.DISPLAY_NAME, "mivio-poster-${System.currentTimeMillis()}.png")
+                put(MediaStore.Images.Media.MIME_TYPE, "image/png")
+                put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/Mivio")
+            }
+            val uri = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v)!!
+            contentResolver.openOutputStream(uri)!!.use { out.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        }.onSuccess { Toast.makeText(this, "Tersimpan di Galeri", Toast.LENGTH_SHORT).show() }
+            .onFailure { Toast.makeText(this, "Gagal: ${it.message}", Toast.LENGTH_LONG).show() }
     }
+    private fun pickImage() = startActivityForResult(Intent(Intent.ACTION_PICK, MediaStore.Images.Media.EXTERNAL_CONTENT_URI), 1)
     private fun pick(type: String, code: Int) = startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(type), code)
 
     override fun onActivityResult(code: Int, result: Int, data: Intent?) {
@@ -136,12 +178,6 @@ class PosterActivity : Activity() {
             when (code) {
                 1 -> loadImage(uri)
                 2 -> addSong(uri)
-                3 -> {
-                    val out = Bitmap.createBitmap(1080, 1920, Bitmap.Config.ARGB_8888); val keep = engine.selected
-                    engine.selected = null; engine.render(Canvas(out), now()); engine.selected = keep
-                    contentResolver.openOutputStream(uri)!!.use { out.compress(Bitmap.CompressFormat.PNG, 100, it) }
-                    Toast.makeText(this, "PNG tersimpan", Toast.LENGTH_SHORT).show()
-                }
             }
         }.onFailure { Toast.makeText(this, "Gagal: ${it.message}", Toast.LENGTH_LONG).show() }
     }

@@ -65,6 +65,7 @@ class PosterEngine(private val ctx: Context) {
         c.drawRoundRect(RectF(2f, 2f, 338f, 508f), 44f, 44f, q); q.shader = null
         q.style = Paint.Style.STROKE; q.strokeWidth = if (n === selected) 6f else 3f; q.color = if (n === selected) Color.WHITE else 0x66FFFFFF
         c.drawRoundRect(RectF(4f, 4f, 336f, 506f), 42f, 42f, q)
+        q.style = Paint.Style.FILL; q.color = Color.BLACK // alpha penuh agar sampul terang
         val img = n.song.cover?.let { f -> covers.getOrPut(f) { BitmapFactory.decodeFile(f) } } ?: icon
         c.save(); c.clipPath(Path().apply { addRoundRect(RectF(30f, 24f, 310f, 304f), 30f, 30f, Path.Direction.CW) })
         c.drawBitmap(img, null, RectF(30f, 24f, 310f, 304f), q); c.restore()
@@ -138,7 +139,7 @@ class PosterEngine(private val ctx: Context) {
         fx.colorFilter = ColorMatrixColorFilter(m)
         c.save(); c.clipRect(frame)
         val layer = if (effect > 0) c.saveLayer(frame, fx, Canvas.ALL_SAVE_FLAG) else -1
-        c.drawColor(Color.WHITE)
+        c.drawColor(0xFF0E0F13.toInt())
         blurred?.let { c.drawBitmap(it, null, frame, p); c.drawColor(0x77000000) }
         c.drawBitmap(art, null, box(), p)
         val sec = t.toInt(); val mat = Matrix(); val w = 340f; val h = 510f
