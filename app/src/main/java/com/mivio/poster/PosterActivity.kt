@@ -38,15 +38,15 @@ class PosterActivity : Activity() {
         engine.selected = engine.panels.getOrNull(1)
         engine.backdrop = 1; engine.front = false; engine.light = .15f
         tilt = Tilt(this, engine); stage = Stage(this); status = label("Unggah foto, subjek dipotong otomatis.")
-        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(0xFF0B0C10.toInt()); setPadding(dp(12), dp(8), dp(12), dp(12)); fitsSystemWindows = true }
+        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(0xFF0E1012.toInt()); setPadding(dp(12), dp(8), dp(12), dp(12)); fitsSystemWindows = true }
         val top = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-        top.addView(chip("‹", false) { close() })
-        top.addView(label("Poster lagu").apply { textSize = 20f; setTextColor(Color.WHITE); setPadding(dp(10), 0, 0, 0) }, LinearLayout.LayoutParams(0, -2, 1f))
-        top.addView(chip("↺", false) { resetAll() })
-        top.addView(chip("⇪", false) { savePng(true) }, LinearLayout.LayoutParams(-2, -2).apply { setMargins(dp(6), 0, dp(6), 0) })
-        top.addView(chip("Simpan", true) { saveSheet() })
+        top.addView(iconButton("back") { close() })
+        top.addView(label("Poster lagu").apply { textSize = 21f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD; setPadding(dp(14), 0, 0, 0) }, LinearLayout.LayoutParams(0, -2, 1f))
+        top.addView(iconButton("reset") { resetAll() })
+        top.addView(iconButton("share") { savePng(true) }, LinearLayout.LayoutParams(dp(48), dp(48)).apply { setMargins(dp(8), 0, dp(8), 0) })
+        top.addView(chip("Simpan", true) { saveSheet() }, LinearLayout.LayoutParams(-2, dp(48)))
         root.addView(top)
-        bar = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(8), 0, dp(8)) }
+        bar = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(10), 0, dp(10)) }
         root.addView(bar)
         root.addView(stage, LinearLayout.LayoutParams(-1, 0, 1f))
         body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -86,54 +86,79 @@ class PosterActivity : Activity() {
 
     @Deprecated("") override fun onBackPressed() = close()
 
-    private fun label(t: String) = TextView(this).apply { text = t; setTextColor(0xFFAAAAAA.toInt()); setPadding(0, dp(6), 0, dp(4)) }
+    private var expanded = false; private var slide = 0; private var scrollY = 0
+    private fun shape(color: Int, r: Int = 16) = GradientDrawable().apply { cornerRadius = dp(r).toFloat(); setColor(color) }
+    private fun label(t: String) = TextView(this).apply { text = t; textSize = 14f; setTextColor(0xFF8B929B.toInt()); setPadding(0, dp(6), 0, dp(4)) }
     private fun chip(t: String, on: Boolean, f: () -> Unit) = TextView(this).apply {
-        text = t; gravity = Gravity.CENTER; setPadding(dp(12), dp(9), dp(12), dp(9)); setTextColor(if (on) Color.BLACK else Color.WHITE)
-        background = GradientDrawable().apply { setCornerRadius(dp(16).toFloat()); setColor(if (on) Color.WHITE else 0xFF1A1C23.toInt()) }
+        text = t; textSize = 15f; gravity = Gravity.CENTER; minHeight = dp(48); setPadding(dp(16), dp(8), dp(16), dp(8))
+        setTextColor(if (on) 0xFF0E1012.toInt() else 0xFFF2F3F5.toInt())
+        background = shape(if (on) Color.WHITE else 0xFF262A2F.toInt())
         setOnClickListener { f() }
     }
+    private fun iconButton(kind: String, f: () -> Unit) = ImageView(this).apply {
+        setImageDrawable(PosterIcon(kind, Color.WHITE, dp(22))); scaleType = ImageView.ScaleType.CENTER
+        background = shape(0xFF1D2024.toInt(), 24); layoutParams = LinearLayout.LayoutParams(dp(48), dp(48)); contentDescription = kind
+        setOnClickListener { f() }
+    }
+    private fun pill(kind: String, t: String, f: () -> Unit) = chip(t, false, f).apply {
+        setCompoundDrawablesRelativeWithIntrinsicBounds(PosterIcon(kind, Color.WHITE, dp(18)), null, null, null); compoundDrawablePadding = dp(8)
+    }
+    /** Susun tampilan dalam kisi; sisa kolom diisi ruang kosong agar tetap rata. */
+    private fun grid(box: LinearLayout, items: List<View>, cols: Int) {
+        items.chunked(cols).forEach { part ->
+            val r = LinearLayout(this)
+            for (i in 0 until cols) r.addView(part.getOrNull(i) ?: View(this), LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(dp(4), dp(4), dp(4), dp(4)) })
+            box.addView(r)
+        }
+    }
     private fun row(box: LinearLayout, names: List<String>, sel: Int, pick: (Int) -> Unit) {
-        val r = LinearLayout(this)
-        names.forEachIndexed { i, n -> r.addView(chip(n, i == sel) { pick(i); ui() }, LinearLayout.LayoutParams(-2, -2).apply { setMargins(dp(3), dp(3), dp(3), dp(3)) }) }
-        box.addView(HorizontalScrollView(this).apply { isFillViewport = true; addView(r) })
+        val cols = when (names.size) { 1 -> 1; 2, 4 -> 2; else -> 3 }
+        grid(box, names.mapIndexed { i, n -> chip(n, i == sel) { pick(i); ui() } }, cols)
     }
     private fun slider(box: LinearLayout, name: String, lo: Float, hi: Float, v: Float, set: (Float) -> Unit) {
-        val r = LinearLayout(this)
-        r.addView(label(name), LinearLayout.LayoutParams(dp(90), -2))
-        r.addView(SeekBar(this).apply { thumbTintList = ColorStateList.valueOf(accent); progressTintList = ColorStateList.valueOf(accent)
-            max = 1000; progress = ((v - lo) / (hi - lo) * 1000).toInt()
+        val head = LinearLayout(this).apply { setPadding(dp(4), dp(10), dp(4), 0) }
+        val value = label("${((v - lo) / (hi - lo) * 100).toInt()}%")
+        head.addView(label(name).apply { setTextColor(0xFFF2F3F5.toInt()) }, LinearLayout.LayoutParams(0, -2, 1f)); head.addView(value)
+        box.addView(head)
+        box.addView(SeekBar(this).apply {
+            thumbTintList = ColorStateList.valueOf(Color.WHITE); progressTintList = ColorStateList.valueOf(Color.WHITE)
+            max = 1000; progress = ((v - lo) / (hi - lo) * 1000).toInt(); setPadding(dp(14), dp(12), dp(14), dp(12))
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-                override fun onProgressChanged(s: SeekBar, p: Int, user: Boolean) { if (user) set(lo + (hi - lo) * p / 1000) }
+                override fun onProgressChanged(s: SeekBar, p: Int, user: Boolean) { if (user) { set(lo + (hi - lo) * p / 1000); value.text = "${p / 10}%" } }
                 override fun onStartTrackingTouch(s: SeekBar) {}
                 override fun onStopTrackingTouch(s: SeekBar) {}
-            }) }, LinearLayout.LayoutParams(0, -2, 1f))
-        box.addView(r)
+            })
+        }, LinearLayout.LayoutParams(-1, dp(48)))
     }
-
     private fun tile(name: String, on: Boolean, color: Int, rects: List<FloatArray>, f: () -> Unit) = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(0, 0, dp(10), 0)
-        val icon = object : View(context) {
+        orientation = LinearLayout.VERTICAL
+        val art = object : View(context) {
+            override fun onMeasure(w: Int, h: Int) { val side = MeasureSpec.getSize(w); setMeasuredDimension(side, side * 4 / 5) }
             override fun onDraw(c: Canvas) {
                 val q = Paint(Paint.ANTI_ALIAS_FLAG); q.color = color
-                val r = dp(16).toFloat()
+                val r = dp(18).toFloat()
                 c.drawRoundRect(0f, 0f, width.toFloat(), height.toFloat(), r, r, q)
-                if (on) { q.style = Paint.Style.STROKE; q.strokeWidth = dp(3).toFloat(); q.color = Color.WHITE; c.drawRoundRect(2f, 2f, width - 2f, height - 2f, r, r, q) }
+                if (on) { q.style = Paint.Style.STROKE; q.strokeWidth = dp(3).toFloat(); q.color = Color.WHITE; val d = dp(2).toFloat(); c.drawRoundRect(d, d, width - d, height - d, r, r, q) }
                 q.style = Paint.Style.FILL; q.color = Color.WHITE
                 rects.forEach { v ->
-                    c.save(); c.translate(width * .22f + v[0] / 1080f * width * .56f, v[1] / 1920f * height); c.rotate(v[2])
-                    val w = width * .09f * v[3]; c.drawRect(-w, -w * 1.4f, w, w * 1.4f, q); c.restore()
+                    c.save(); c.translate(width / 2f + (v[0] - 540f) / 1080f * height * .62f, height * (.1f + .8f * v[1] / 1920f)); c.rotate(v[2])
+                    val w = height * .075f * v[3]; c.drawRoundRect(-w, -w * 1.35f, w, w * 1.35f, 3f, 3f, q); c.restore()
                 }
             }
         }
-        addView(icon, LinearLayout.LayoutParams(dp(68), dp(68)))
-        addView(label(name).apply { gravity = Gravity.CENTER })
+        addView(art, LinearLayout.LayoutParams(-1, -2))
+        addView(label(name).apply { gravity = Gravity.CENTER; if (on) setTextColor(Color.WHITE) }, LinearLayout.LayoutParams(-1, -2))
         setOnClickListener { f(); ui() }
     }
-    private fun tiles(box: LinearLayout, items: List<View>) {
-        val r = LinearLayout(this); items.forEach { r.addView(it) }
-        box.addView(HorizontalScrollView(this).apply { addView(r) })
+    private fun tiles(box: LinearLayout, items: List<View>) = grid(box, items, 3)
+    private fun head(box: LinearLayout, t: String) = box.addView(label(t).apply { textSize = 17f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD; setPadding(dp(4), dp(8), 0, dp(6)) })
+    private val TABS = listOf("Latar", "Susun", "Kaca", "Cahaya", "Film", "Teks", "Stiker", "Lagu")
+    private fun go(to: Int) {
+        val next = to.coerceIn(0, TABS.size - 1)
+        if (next == tab) return
+        slide = if (next > tab) 1 else -1; tab = next; scrollY = 0; if (next != 0) brush = 0
+        ui()
     }
-    private fun head(box: LinearLayout, t: String) = box.addView(label(t).apply { textSize = 16f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD })
     private fun style(bg: Int, fx: Int, lay: Int, glow: Float, color: Int) {
         engine.backdrop = bg; engine.effect = fx; engine.light = glow; engine.lightColor = color; engine.front = false; engine.arrange(lay)
     }
@@ -144,13 +169,25 @@ class PosterActivity : Activity() {
     })
     private fun ui() {
         bar.removeAllViews()
-        bar.addView(chip("▯ " + RATIOS[ratio].first + " ⇅", false) { ratio = (ratio + 1) % RATIOS.size; ui() })
+        bar.addView(pill("ratio", RATIOS[ratio].first) { ratio = (ratio + 1) % RATIOS.size; ui() })
         bar.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
-        bar.addView(chip("⤨ Acak", false) { shuffle(); ui() })
-        bar.addView(chip(if (engine.paused) "▶" else "❚❚", false) { engine.paused = !engine.paused; ui() }, LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dp(8) })
+        bar.addView(pill("shuffle", "Acak") { shuffle(); ui() })
+        bar.addView(iconButton(if (engine.paused) "play" else "pause") { engine.paused = !engine.paused; ui() }, LinearLayout.LayoutParams(dp(48), dp(48)).apply { leftMargin = dp(8) })
+        (body.findViewWithTag<View>("scroll") as? ScrollView)?.let { if (slide == 0) scrollY = it.scrollY }
         body.removeAllViews()
         val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        body.addView(ScrollView(this).apply { addView(box) }, LinearLayout.LayoutParams(-1, dp(220)))
+        box.setPadding(dp(10), 0, dp(10), dp(16))
+        val scroll = ScrollView(this).apply { tag = "scroll"; isVerticalScrollBarEnabled = false; addView(box) }
+        val sheetBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = shape(0xFF181B1E.toInt(), 24) }
+        val handle = FrameLayout(this).apply {
+            addView(View(context).apply { background = shape(0xFF4A5057.toInt(), 3) }, FrameLayout.LayoutParams(dp(44), dp(5), Gravity.CENTER))
+            setOnClickListener { expanded = !expanded; ui() }
+        }
+        sheetBox.addView(handle, LinearLayout.LayoutParams(-1, dp(28)))
+        sheetBox.addView(SwipeBox(this) { go(tab + it) }.apply { addView(scroll) }, LinearLayout.LayoutParams(-1, 0, 1f))
+        body.addView(sheetBox, LinearLayout.LayoutParams(-1, (resources.displayMetrics.heightPixels * if (expanded) .52f else .34f).toInt()))
+        scroll.post { scroll.scrollTo(0, scrollY) }
+        if (slide != 0) { box.translationX = slide * dp(120).toFloat(); box.alpha = 0f; box.animate().translationX(0f).alpha(1f).setDuration(200).start(); slide = 0 }
         val n = engine.selected
         when (tab) {
             0 -> {
@@ -235,10 +272,22 @@ class PosterActivity : Activity() {
             }
         }
         val tabs = LinearLayout(this)
-        listOf("▣\nLatar", "⊞\nSusun", "≋\nKaca", "☼\nCahaya", "◑\nFilm", "T\nTeks", "★\nStiker", "♫\nLagu").forEachIndexed { i, t ->
-            tabs.addView(label(t).apply { gravity = Gravity.CENTER; textSize = 12f; setTextColor(if (i == tab) Color.WHITE else 0xFF777C85.toInt()); setOnClickListener { tab = i; if (i != 0) brush = 0; ui() } }, LinearLayout.LayoutParams(0, -2, 1f))
+        var active: View? = null
+        TABS.forEachIndexed { i, t ->
+            val on = i == tab
+            val item = TextView(this).apply {
+                text = t; textSize = 13f; gravity = Gravity.CENTER; setPadding(0, dp(10), 0, dp(8))
+                val color = if (on) Color.WHITE else 0xFF8B929B.toInt()
+                setTextColor(color); setCompoundDrawablesWithIntrinsicBounds(null, PosterIcon(t, color, dp(26)), null, null); compoundDrawablePadding = dp(6)
+                if (on) background = shape(0xFF262A2F.toInt(), 18)
+                setOnClickListener { go(i) }
+            }
+            if (on) active = item
+            tabs.addView(item, LinearLayout.LayoutParams(dp(76), dp(70)).apply { marginEnd = dp(4) })
         }
-        body.addView(tabs)
+        val strip = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(tabs) }
+        body.addView(strip, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+        strip.post { active?.let { strip.scrollTo(it.left - (strip.width - it.width) / 2, 0) } }
     }
     private fun saveSheet() = sheet("Simpan poster", "Pilih hasil yang kamu mau.",
         "Download ke Galeri" to { savePng(false) },
