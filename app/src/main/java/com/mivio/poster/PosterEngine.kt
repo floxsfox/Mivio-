@@ -26,29 +26,6 @@ class PosterEngine(private val ctx: Context) {
     var front = true; var cover = false; var zoom = 1f; var posY = 1f
     var effect = 0; var anim = 1; var speed = 4f; var shine = true; var gyro = true
     var tiltX = 0f; var tiltY = 0f
-    var backdrop = 0; var glass = 1f; var light = 0f; var lightColor = 0; var vignette = 0f
-    var caption = ""; var captionSize = 64f; var captionY = .9f; var brand = true; var layout = -1
-    var paused = false; private var frozen = 0f
-    fun clock(t: Float): Float { if (!paused) frozen = t; return frozen }
-    fun arrange(l: Int) {
-        layout = l
-        panels.forEachIndexed { i, n ->
-            val v = place(l, i, panels.size)
-            n.x = v[0]; n.y = v[1]; n.rz = v[2]; n.s = v[3]; n.rx = 0f; n.ry = if (l == 3) (540f - v[0]) / 16f else 0f
-        }
-    }
-    companion object {
-        val BACKDROPS = intArrayOf(0, 0xFF2F3033.toInt(), 0xFF5A2E00.toInt(), 0xFF22345A.toInt(), 0xFF4A242C.toInt(), 0xFF0F3D3A.toInt())
-        val LIGHTS = intArrayOf(0xFFFFFF, 0xFFB259, 0x59C8FF, 0xFF5C8A)
-        /** x, y, putar, ukuran */
-        fun place(l: Int, i: Int, n: Int): FloatArray = when (l) {
-            0 -> floatArrayOf(if (i % 2 == 0) 330f else 750f, 400f + (i / 2) * 540f, 0f, .95f)
-            1 -> floatArrayOf(120f + i * 840f / max(1, n - 1), 1450f, 0f, .5f)
-            2 -> floatArrayOf(if (i % 2 == 0) 500f else 580f, 250f + i * 1400f / max(1, n - 1), if (i % 2 == 0) -5f else 5f, .55f)
-            3 -> floatArrayOf(540f + (i - (n - 1) / 2f) * 150f, 960f + (i % 2) * 40f, (i - (n - 1) / 2f) * 9f, 1.15f)
-            else -> Panel.SLOTS[i % 6].let { floatArrayOf(it[0], it[1], it[3], 1f) }
-        }
-    }
     private val icon = Bitmap.createBitmap(512, 512, Bitmap.Config.ARGB_8888).also { b ->
         val d = ctx.getDrawable(PosterConfig.ICON)!!
         d.setBounds(0, 0, 512, 512); d.draw(Canvas(b))
@@ -149,8 +126,7 @@ class PosterEngine(private val ctx: Context) {
         poly(-17f, 12f, -19f, -12f, -8f, -2f, 0f, -16f, 8f, -2f, 19f, -12f, 17f, 12f) to 0xFFFFB020.toInt(),
         poly(4f, -20f, -13f, 4f, -2f, 4f, -5f, 20f, 13f, -5f, 2f, -5f) to 0xFF5AD1FF.toInt()) }
 
-    fun render(c: Canvas, time: Float) {
-        val t = clock(time)
+    fun render(c: Canvas, t: Float) {
         val frame = RectF(0f, 0f, 1080f, 1920f)
         val fx = Paint()
         val m = ColorMatrix()
@@ -159,24 +135,13 @@ class PosterEngine(private val ctx: Context) {
             1 -> { m.setSaturation(1.55f); m.postConcat(contrast(1.25f)) }
             2 -> { m.setSaturation(1.2f); m.postConcat(ColorMatrix().apply { setScale(1.12f, 1.0f, .82f, 1f) }) }
             3 -> { m.setSaturation(.82f); m.postConcat(contrast(1.18f)) }
-            4 -> m.setSaturation(0f)
         }
         fx.colorFilter = ColorMatrixColorFilter(m)
         c.save(); c.clipRect(frame)
         val layer = if (effect > 0) c.saveLayer(frame, fx, Canvas.ALL_SAVE_FLAG) else -1
         c.drawColor(0xFF0E0F13.toInt())
-        if (backdrop == 0) {
-            blurred?.let { c.drawBitmap(it, null, frame, p); c.drawColor(0x77000000) }
-            c.drawBitmap(art, null, box(), p)
-        } else {
-            p.shader = RadialGradient(540f, 760f, 1300f, BACKDROPS[backdrop], 0xFF08090B.toInt(), Shader.TileMode.CLAMP)
-            c.drawRect(frame, p); p.shader = null
-        }
-        if (light > 0f) {
-            val rgb = LIGHTS[lightColor]
-            p.shader = RadialGradient(540f + tiltX * 300, 700f, 900f, ((light * 200).toInt() shl 24) or rgb, rgb, Shader.TileMode.CLAMP)
-            c.drawRect(frame, p); p.shader = null
-        }
+        blurred?.let { c.drawBitmap(it, null, frame, p); c.drawColor(0x77000000) }
+        c.drawBitmap(art, null, box(), p)
         val sec = t.toInt(); val mat = Matrix(); val w = 340f; val h = 510f
         for (n in panels) {
             face(n, sec)
@@ -184,7 +149,7 @@ class PosterEngine(private val ctx: Context) {
             mat.setPolyToPoly(floatArrayOf(0f, 0f, w, 0f, w, h, 0f, h), 0, q, 0, 4)
             val shadow = Matrix(mat).apply { postTranslate(-14f, 18f) }
             c.save(); c.concat(shadow); p.color = 0x55000000; c.drawRoundRect(RectF(8f, 8f, w - 8, h - 8), 44f, 44f, p); c.restore()
-            p.color = (glass * 255).toInt() shl 24
+            p.color = Color.BLACK
             c.save(); c.concat(mat); c.drawBitmap(n.face, 0f, 0f, p)
             if (shine) {
                 val pos = (((t / 4 + n.slot * .17f + tiltX * .5f) % 1.6f) + 1.6f) % 1.6f - .3f
@@ -210,19 +175,8 @@ class PosterEngine(private val ctx: Context) {
         if (effect == 2) c.drawColor(0x22FF8A1F)
         if (effect == 3) { p.shader = RadialGradient(540f, 920f, 1150f, intArrayOf(0, 0, 0xAA000000.toInt()), floatArrayOf(0f, .35f, 1f), Shader.TileMode.CLAMP); c.drawRect(frame, p); p.shader = null }
         p.shader = LinearGradient(0f, 1640f, 0f, 1920f, 0, 0xEE000000.toInt(), Shader.TileMode.CLAMP); c.drawRect(0f, 1640f, 1080f, 1920f, p); p.shader = null
-        if (vignette > 0f) {
-            p.shader = RadialGradient(540f, 960f, 1150f, intArrayOf(0, 0, (vignette * 255).toInt() shl 24), floatArrayOf(0f, .4f, 1f), Shader.TileMode.CLAMP)
-            c.drawRect(frame, p); p.shader = null
-        }
-        p.color = Color.WHITE; p.typeface = Typeface.DEFAULT_BOLD
-        if (caption.isNotEmpty()) {
-            p.textSize = captionSize; p.textAlign = Paint.Align.CENTER
-            c.drawText(caption, 540f, 120f + captionY * 1620f, p); p.textAlign = Paint.Align.LEFT
-        }
-        if (brand) {
-            c.drawBitmap(icon, null, RectF(400f, 1800f, 470f, 1870f), p)
-            p.textSize = 52f; c.drawText(PosterConfig.BRAND, 492f, 1854f, p)
-        }
+        c.drawBitmap(icon, null, RectF(400f, 1800f, 470f, 1870f), p)
+        p.color = Color.WHITE; p.textSize = 52f; p.typeface = Typeface.DEFAULT_BOLD; c.drawText(PosterConfig.BRAND, 492f, 1854f, p)
         if (layer >= 0) c.restoreToCount(layer)
         c.restore()
     }
@@ -235,8 +189,6 @@ class PosterEngine(private val ctx: Context) {
             .put("x", it.x).put("y", it.y).put("rx", it.rx).put("ry", it.ry).put("rz", it.rz).put("s", it.s).put("st", it.sticker).put("co", it.corner)) }
         val o = JSONObject().put("p", a).put("front", front).put("cover", cover).put("zoom", zoom).put("posY", posY).put("effect", effect)
             .put("anim", anim).put("speed", speed).put("shine", shine).put("gyro", gyro).put("custom", blurred != null)
-            .put("bd", backdrop).put("gl", glass).put("li", light).put("lc", lightColor).put("vg", vignette)
-            .put("cap", caption).put("cs", captionSize).put("cy", captionY).put("br", brand)
         File(ctx.filesDir, "poster.json").writeText(o.toString())
     }
     fun load(): Boolean = runCatching {
@@ -246,9 +198,6 @@ class PosterEngine(private val ctx: Context) {
         cut = BitmapFactory.decodeFile(File(ctx.filesDir, "poster_fg.png").path, BitmapFactory.Options().apply { inMutable = true })
         front = o.getBoolean("front"); cover = o.getBoolean("cover"); zoom = o.getDouble("zoom").toFloat(); posY = o.getDouble("posY").toFloat()
         effect = o.getInt("effect"); anim = o.getInt("anim"); speed = o.getDouble("speed").toFloat(); shine = o.getBoolean("shine"); gyro = o.getBoolean("gyro")
-        backdrop = o.optInt("bd"); glass = o.optDouble("gl", 1.0).toFloat(); light = o.optDouble("li", 0.0).toFloat()
-        lightColor = o.optInt("lc"); vignette = o.optDouble("vg", 0.0).toFloat(); caption = o.optString("cap")
-        captionSize = o.optDouble("cs", 64.0).toFloat(); captionY = o.optDouble("cy", .9).toFloat(); brand = o.optBoolean("br", true)
         panels.clear(); val a = o.getJSONArray("p")
         for (i in 0 until a.length()) a.getJSONObject(i).let { j ->
             fun f(k: String) = j.getDouble(k).toFloat()

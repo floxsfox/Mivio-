@@ -1,5 +1,8 @@
 package com.alterlist.app.ui
 
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.scaleIn
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.ui.graphics.graphicsLayer
@@ -59,7 +62,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -154,14 +156,10 @@ private fun MainShell(ui: UiController) {
     var tab by rememberSaveable { mutableStateOf(Tab.HOME) }
     val stack = remember { mutableStateListOf<Route>() }
     var expanded by rememberSaveable { mutableStateOf(false) }
-    val morph = remember { PlayerMorph() }
 
     SideEffect {
         ui.navigate = { route -> stack.add(route) }
-        ui.openPlayer = {
-            if (!expanded) morph.capture()
-            expanded = true
-        }
+        ui.openPlayer = { expanded = true }
         ui.closePlayer = { expanded = false }
         ui.goLocal = {
             stack.clear()
@@ -232,18 +230,7 @@ private fun MainShell(ui: UiController) {
     // tab Kamu layar penuh: dibaca di fase gambar, jadi tidak menyusun ulang layar saat panel digeser
     val navHidden: () -> Float = { if (tab == Tab.YOU && stack.isEmpty()) ui.youImmersion else 0f }
 
-    // progres transisi mini player -> Now Playing (dibaca di fase gambar, mulus di 90/120 Hz)
-    val morphState = animateFloatAsState(
-        targetValue = if (expanded) 1f else 0f,
-        animationSpec = tween(if (expanded) 460 else 380, easing = CubicBezierEasing(0.2f, 0f, 0f, 1f)),
-        label = "playerMorph",
-    )
-    val morphProgress: () -> Float = remember(morphState) { { morphState.value } }
-    val showPlayer by remember { androidx.compose.runtime.derivedStateOf { expanded || morphState.value > 0.001f } }
-
     androidx.compose.runtime.CompositionLocalProvider(
-        LocalPlayerMorph provides morph,
-        LocalMorphProgress provides morphProgress,
         LocalDownloadedIds provides downloadedIds,
         com.alterlist.app.mochy.LocalGlassState provides glassState,
         LocalNavCovered provides expanded,
@@ -369,10 +356,7 @@ private fun MainShell(ui: UiController) {
             )
             AnimatedVisibility(
                 visible = miniVisible,
-                modifier = Modifier.align(Alignment.BottomCenter).graphicsLayer {
-                    translationY = navHidden() * size.height
-                    alpha = 1f - (morphState.value * 5f).coerceIn(0f, 1f)
-                },
+                modifier = Modifier.align(Alignment.BottomCenter).graphicsLayer { translationY = navHidden() * size.height },
                 enter = slideInVertically(animationSpec = tween(350, easing = FastOutSlowInEasing), initialOffsetY = { it }) + fadeIn(),
                 exit = slideOutVertically(animationSpec = tween(250), targetOffsetY = { it }) + fadeOut(),
             ) {
@@ -381,10 +365,7 @@ private fun MainShell(ui: UiController) {
                 MiniPlayer(
                     playerState,
                     backdrop,
-                    onOpen = {
-                        morph.capture()
-                        expanded = true
-                    },
+                    onOpen = { expanded = true },
                     // offset dibaca di fase layout: mini player terangkat / tertarik turun mengikuti kecepatan scroll
                     // (lihat ScrollGravity), dan kaca ikut menyesuaikan latar yang ada di belakangnya.
                     modifier =
@@ -396,32 +377,15 @@ private fun MainShell(ui: UiController) {
             }
         }
 
-        if (showPlayer) {
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .graphicsLayer {
-                        val p = morphState.value
-                        alpha = (p * 6f).coerceIn(0f, 1f)
-                        clip = p < 0.999f
-                        shape = MorphShape(morph, p)
-                    },
-            ) {
-                // isi ikut naik bersama tepi atas kotak yang membesar
-                Box(
-                    Modifier
-                        .fillMaxSize()
-                        .graphicsLayer {
-                            val p = morphState.value
-                            translationY = (morph.from?.top ?: size.height) * (1f - p)
-                        },
-                ) {
-                    Box(Modifier.fillMaxSize().onGloballyPositioned { morph.screenCoords = it }) {
-                        NowPlayingScreen(playerState, onClose = { expanded = false })
-                    }
-                }
-            }
-            FlyingArtwork(playerState.current?.thumbnail, morph, morphProgress)
+        AnimatedVisibility(
+            visible = expanded,
+            enter = slideInVertically(tween(420, easing = ease)) { it } +
+                scaleIn(tween(420, easing = ease), initialScale = 0.9f, transformOrigin = TransformOrigin(0.5f, 1f)),
+            exit = slideOutVertically(tween(340, easing = ease)) { it } +
+                scaleOut(tween(340, easing = ease), targetScale = 0.9f, transformOrigin = TransformOrigin(0.5f, 1f)) +
+                fadeOut(tween(200, delayMillis = 140)),
+        ) {
+            NowPlayingScreen(playerState, onClose = { expanded = false })
         }
     }
     }

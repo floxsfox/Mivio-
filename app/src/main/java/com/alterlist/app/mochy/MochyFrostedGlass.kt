@@ -1,7 +1,6 @@
 // Disalin dari Mochy Music (github, berkas: ui/component/FrostedGlass.kt (cabang look/modul Mochy dibuang)). Perubahan dari aslinya ditandai "[Mivio]".
 package com.alterlist.app.mochy
 
-import androidx.compose.ui.draw.drawBehind
 import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -77,10 +76,6 @@ fun FrostedChromeGlass(
     obscured: (() -> Boolean)? = null,
 ) {
     val color = if (pureBlack) Color.Black else GlassChromeColor
-    if (com.alterlist.app.ui.Perf.level >= 3) {
-        androidx.compose.foundation.layout.Box(modifier.drawBehind { drawRect(color.copy(alpha = 0.97f)) })
-        return
-    }
     // the grain only matters on the finer, high quality glass
     val grain = LocalBlurQuality.current == BlurQuality.HIGH
     Box(
