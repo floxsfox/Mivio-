@@ -291,10 +291,34 @@ class PosterActivity : Activity() {
     }
     private fun saveSheet() = sheet("Simpan poster", "Pilih hasil yang kamu mau.",
         "Download ke Galeri" to { savePng(false) },
+        "Wallpaper biasa (diam)" to { wallpaperSheet() },
         "Live Wallpaper" to {
             engine.save()
+            getSharedPreferences("mivio_live", 0).edit().putLong("applied", System.currentTimeMillis()).apply()
             startActivity(Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER).putExtra(WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT, ComponentName(this, PosterWallpaper::class.java)))
         })
+    /** Wallpaper diam. Memasangnya juga menggantikan live wallpaper di layar yang dipilih. */
+    private fun wallpaperSheet() = sheet("Wallpaper biasa", "Pasang di layar mana?",
+        "Layar utama" to { setStatic(WallpaperManager.FLAG_SYSTEM) },
+        "Layar kunci" to { setStatic(WallpaperManager.FLAG_LOCK) },
+        "Keduanya" to { setStatic(WallpaperManager.FLAG_SYSTEM or WallpaperManager.FLAG_LOCK) })
+
+    private fun setStatic(which: Int) {
+        engine.save()
+        val screen = android.util.DisplayMetrics()
+        @Suppress("DEPRECATION") windowManager.defaultDisplay.getRealMetrics(screen)
+        val out = Bitmap.createBitmap(screen.widthPixels, screen.heightPixels, Bitmap.Config.ARGB_8888)
+        val c = Canvas(out)
+        val k = max(out.width / 1080f, out.height / 1920f)
+        c.translate((out.width - 1080 * k) / 2, (out.height - 1920 * k) / 2); c.scale(k, k)
+        val keep = engine.selected
+        engine.selected = null; engine.render(c, now()); engine.selected = keep
+        val app = applicationContext
+        Thread {
+            val ok = runCatching { WallpaperManager.getInstance(app).setBitmap(out, null, true, which) != 0 }.getOrDefault(false)
+            runOnUiThread { Toast.makeText(app, if (ok) "Wallpaper terpasang" else "Gagal memasang wallpaper", Toast.LENGTH_SHORT).show() }
+        }.start()
+    }
     private fun savePng(share: Boolean) {
         runCatching {
             val out = Bitmap.createBitmap(1080, RATIOS[ratio].second, Bitmap.Config.ARGB_8888); val keep = engine.selected
