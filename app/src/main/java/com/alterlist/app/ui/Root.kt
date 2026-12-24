@@ -1,5 +1,10 @@
 package com.alterlist.app.ui
 
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.ui.graphics.graphicsLayer
 import android.Manifest
 import android.content.pm.PackageManager
@@ -232,8 +237,18 @@ private fun MainShell(ui: UiController) {
         LocalNowPlayingId provides playerState.current?.id,
         LocalIsPlaying provides playerState.isPlaying,
     ) {
+    val ease = CubicBezierEasing(0.2f, 0f, 0f, 1f)
+    val lift by animateFloatAsState(if (expanded) 1f else 0f, tween(420, easing = ease), label = "npLift")
+    val push by animateFloatAsState(if (stack.lastOrNull() is Route.Settings) 1f else 0f, tween(360, easing = ease), label = "setPush")
     Box(Modifier.fillMaxSize().background(AlterColors.Bg)) {
         Scaffold(
+            // layar di belakang Now Playing mundur dan meredup
+            modifier = Modifier.graphicsLayer {
+                val s = 1f - 0.06f * lift
+                scaleX = s
+                scaleY = s
+                alpha = 1f - 0.45f * lift
+            },
             containerColor = AlterColors.Bg,
             bottomBar = {
                 Column(Modifier.graphicsLayer { translationY = navHidden() * size.height }) {
@@ -257,7 +272,10 @@ private fun MainShell(ui: UiController) {
                 )
             Box(Modifier.fillMaxSize().nestedScroll(gravity.connection)) {
             Box(Modifier.fillMaxSize().backdropSource(backdrop).glassRoot(glassState)) {
-                Crossfade(targetState = tab, animationSpec = tween(220), label = "tabs") { current ->
+                Crossfade(targetState = tab, modifier = Modifier.graphicsLayer {
+                    translationX = -0.25f * size.width * push
+                    alpha = 1f - 0.5f * push
+                }, animationSpec = tween(220), label = "tabs") { current ->
                     when (current) {
                         Tab.HOME -> HomeScreen(padding, onEntry)
                         Tab.SEARCH -> SearchScreen(padding, onEntry)
@@ -269,7 +287,11 @@ private fun MainShell(ui: UiController) {
                 AnimatedContent(
                     targetState = top,
                     transitionSpec = {
-                        if (targetState != null && initialState == null) {
+                        if (targetState is Route.Settings && initialState == null) {
+                            slideInHorizontally(tween(360, easing = ease)) { it } togetherWith fadeOut(tween(360))
+                        } else if (initialState is Route.Settings && targetState == null) {
+                            fadeIn(tween(1)) togetherWith slideOutHorizontally(tween(320, easing = ease)) { it }
+                        } else if (targetState != null && initialState == null) {
                             (slideInHorizontally(animationSpec = tween(300, easing = FastOutSlowInEasing), initialOffsetX = { it / 4 }) + fadeIn(tween(300))) togetherWith fadeOut(tween(120))
                         } else if (targetState == null) {
                             fadeIn(tween(120)) togetherWith (slideOutHorizontally(animationSpec = tween(260, easing = FastOutSlowInEasing), targetOffsetX = { it / 4 }) + fadeOut(tween(220)))
@@ -357,8 +379,11 @@ private fun MainShell(ui: UiController) {
 
         AnimatedVisibility(
             visible = expanded,
-            enter = slideInVertically(animationSpec = tween(380, easing = FastOutSlowInEasing), initialOffsetY = { it }) + fadeIn(tween(200)),
-            exit = slideOutVertically(animationSpec = tween(300, easing = FastOutSlowInEasing), targetOffsetY = { it }) + fadeOut(tween(200)),
+            enter = slideInVertically(tween(420, easing = ease)) { it } +
+                scaleIn(tween(420, easing = ease), initialScale = 0.9f, transformOrigin = TransformOrigin(0.5f, 1f)),
+            exit = slideOutVertically(tween(340, easing = ease)) { it } +
+                scaleOut(tween(340, easing = ease), targetScale = 0.9f, transformOrigin = TransformOrigin(0.5f, 1f)) +
+                fadeOut(tween(200, delayMillis = 140)),
         ) {
             NowPlayingScreen(playerState, onClose = { expanded = false })
         }

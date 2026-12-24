@@ -1,6 +1,7 @@
 // Disalin dari LiquidGlass.zip (pill aktif / lensa kaca). Perubahan dari aslinya ditandai "[Mivio]".
 package com.alterlist.app.pill
 
+import kotlin.math.pow
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
@@ -41,18 +42,20 @@ class PillPhysics {
     }
 
     /** @return true kalau masih perlu frame berikutnya. */
-    fun langkah(): Boolean {
+    fun langkah(n: Float): Boolean {
+        // n = lama frame dalam satuan frame 60 Hz, supaya gerak sama di layar berapa pun
+        fun ikut(k: Float) = 1f - (1f - k).pow(n)
         val lama = depan
-        depan += (target - depan) * (if (ditekan) 0.34f else 0.2f)
-        val v = depan - lama
-        ekor += (depan - ekor) * 0.16f
+        depan += (target - depan) * ikut(if (ditekan) 0.34f else 0.2f)
+        val v = (depan - lama) / n
+        ekor += (depan - ekor) * ikut(0.16f)
 
         val regang = min(abs(depan - ekor), 42f)
         val tujuan = min(1f, abs(v) / 3f + (if (ditekan) 0.55f else 0f))
-        aktivasi += (tujuan - aktivasi) * (if (abs(v) > 0.3f || ditekan) 0.25f else 0.09f)
-        jv += (regang - j) * 0.22f
-        jv *= 0.78f
-        j += jv
+        aktivasi += (tujuan - aktivasi) * ikut(if (abs(v) > 0.3f || ditekan) 0.25f else 0.09f)
+        jv += (regang - j) * 0.22f * n
+        jv *= 0.78f.pow(n)
+        j += jv * n
 
         val p = aktivasi
         pusatX = (depan + ekor) / 2f

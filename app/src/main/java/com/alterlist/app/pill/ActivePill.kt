@@ -30,6 +30,7 @@ class ActivePill(context: Context) : TextureView(context), TextureView.SurfaceTe
     private var renderer: PillRenderer? = null
     private var ikon: Bitmap? = null
     private var berjalan = false
+    private var terakhir = 0L
 
     /** [Mivio] dipanggil di thread utama bila OpenGL tidak bisa dipakai di perangkat ini; pemanggil menampilkan ikon biasa. */
     var saatGagal: (() -> Unit)? = null
@@ -43,7 +44,9 @@ class ActivePill(context: Context) : TextureView(context), TextureView.SurfaceTe
                 berjalan = false
                 return
             }
-            val lanjut = fisika.langkah()
+            val n = if (terakhir == 0L) 1f else ((frameTimeNanos - terakhir) / 16_666_667f).coerceIn(0.25f, 2f)
+            terakhir = frameTimeNanos
+            val lanjut = fisika.langkah(n)
             r.gambar(fisika)
             if (lanjut) Choreographer.getInstance().postFrameCallback(this) else berjalan = false
         }
@@ -91,6 +94,7 @@ class ActivePill(context: Context) : TextureView(context), TextureView.SurfaceTe
     private fun mintaFrame() {
         if (!berjalan && renderer != null) {
             berjalan = true
+            terakhir = 0L
             Choreographer.getInstance().postFrameCallback(frame)
         }
     }
