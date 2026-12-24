@@ -16,7 +16,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -25,9 +24,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.alterlist.app.R
 import com.alterlist.app.data.Song
+import com.alterlist.app.card.Orb
+import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.painterResource
 import java.time.LocalDate
-import kotlin.math.abs
-import kotlin.math.sin
 import kotlinx.coroutines.delay
 
 private val Cyan = Color(0xFF7FEFFF)
@@ -82,41 +84,60 @@ object OpenStats {
         e.apply()
     }
 
-    /** 7 hari terakhir, urut dari yang terlama. */
-    fun week(c: Context): List<Int> {
-        val today = LocalDate.now().toEpochDay()
-        return (6 downTo 0).map { prefs(c).getInt("d${today - it}", 0) }
+    /** Senin..Minggu pekan ini: jumlah buka, atau null bila hari itu belum dilacak / belum tiba. */
+    fun week(c: Context): List<Int?> {
+        val now = LocalDate.now()
+        val monday = now.toEpochDay() - (now.dayOfWeek.value - 1)
+        val p = prefs(c)
+        val first = p.all.keys.mapNotNull { it.removePrefix("d").toLongOrNull() }.minOrNull() ?: now.toEpochDay()
+        val start = p.getLong("first", first)
+        if (!p.contains("first")) p.edit().putLong("first", start).apply()
+        return (monday..monday + 6).map { if (it < start || it > now.toEpochDay()) null else p.getInt("d$it", 0) }
     }
 }
 
-/** Kiri: visualizer putih (gelombang berjalan ke kiri). Kanan: statistik buka aplikasi. */
+/** Kiri: bola bintik dari kartu 3D (dicerminkan). Kanan: statistik. Bawah: kotak buka aplikasi pekan ini. */
 @Composable
 fun OpenStatsCard(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val week = remember { OpenStats.week(context) }
+    val today = LocalDate.now().dayOfWeek.value - 1
     var time by remember { mutableFloatStateOf(0f) }
     LaunchedEffect(Unit) {
         val start = withFrameNanos { it }
         while (true) withFrameNanos { time = (it - start) / 1e9f }
     }
-    Row(
-        modifier.fillMaxWidth().height(120.dp).clip(RoundedCornerShape(20.dp)).background(Cyan.copy(alpha = 0.10f)).padding(14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Canvas(Modifier.weight(1f).fillMaxHeight()) {
-            val bars = 16
-            val w = size.width / bars
-            for (i in 0 until bars) {
-                // fase +i: puncak gelombang bergeser ke kiri
-                val h = 6.dp.toPx() + abs(sin(time * 2.6f + i * 0.55f) * sin(time * 1.3f + i * 0.21f)) * (size.height - 6.dp.toPx())
-                drawRect(Color.White.copy(alpha = 0.9f), Offset(i * w + w * 0.2f, size.height - h), Size(w * 0.6f, h))
+    Column(modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Color(0xFF111A1F))) {
+        Row(Modifier.fillMaxWidth().height(120.dp), verticalAlignment = Alignment.CenterVertically) {
+            Orb({ time }, Modifier.width(100.dp).fillMaxHeight().graphicsLayer { scaleX = -1f })
+            Spacer(Modifier.weight(1f))
+            Column(Modifier.padding(end = 16.dp), horizontalAlignment = Alignment.End) {
+                Text("${week[today] ?: 0}x", style = T.hero.copy(fontSize = 34.sp), color = Cyan)
+                Text("dibuka hari ini", style = T.small, color = Color.White)
+                Text("${week.sumOf { it ?: 0 }}x pekan ini", style = T.tiny, color = Cyan.copy(alpha = 0.7f))
             }
         }
-        Spacer(Modifier.width(16.dp))
-        Column(horizontalAlignment = Alignment.End) {
-            Text("${week.last()}x", style = T.hero.copy(fontSize = 34.sp), color = Cyan)
-            Text("dibuka hari ini", style = T.small, color = Color.White)
-            Text("${week.sum()}x dalam 7 hari", style = T.tiny, color = Cyan.copy(alpha = 0.7f))
+        Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            week.forEachIndexed { i, n ->
+                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Box(
+                        Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(8.dp))
+                            .background(Color.White.copy(alpha = if (i == today) 0.16f else 0.06f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (n != null && n > 0) {
+                            Image(painterResource(R.drawable.logo_mark), null, Modifier.fillMaxSize(0.62f))
+                        } else if (n != null) {
+                            Canvas(Modifier.fillMaxSize(0.45f)) {
+                                val red = Color(0xFFFF453A)
+                                drawLine(red, Offset.Zero, Offset(size.width, size.height), 3.dp.toPx(), StrokeCap.Round)
+                                drawLine(red, Offset(size.width, 0f), Offset(0f, size.height), 3.dp.toPx(), StrokeCap.Round)
+                            }
+                        }
+                    }
+                    Text("SSRKJSM"[i].toString(), style = T.tiny, color = if (i == today) Color.White else Color.White.copy(alpha = 0.55f))
+                }
+            }
         }
     }
 }

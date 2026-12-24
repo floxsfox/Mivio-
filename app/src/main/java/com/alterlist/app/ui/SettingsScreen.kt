@@ -135,6 +135,9 @@ fun SettingsScreen(padding: PaddingValues, onBack: () -> Unit, onLogin: () -> Un
             }
         }
     var confirmSignOut by remember { mutableStateOf(false) }
+    var profileOpen by rememberSaveable { mutableStateOf(false) }
+    var editProfile by remember { mutableStateOf(false) }
+    var query by rememberSaveable { mutableStateOf("") }
     var confirmClearStats by remember { mutableStateOf(false) }
     var cacheTick by remember { mutableStateOf(0) }
 
@@ -164,79 +167,86 @@ fun SettingsScreen(padding: PaddingValues, onBack: () -> Unit, onLogin: () -> Un
 
     val parent = if (section == Section.NOWPLAYING) Section.VISUALY else null
     BackHandler(enabled = section != null) { section = parent }
+    BackHandler(enabled = profileOpen) { profileOpen = false }
     val current = section
 
     LazyColumn(Modifier.fillMaxSize().statusBarsPadding(), contentPadding = PaddingValues(bottom = padding.calculateBottomPadding() + 24.dp)) {
         item {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconBtn(R.drawable.ic_chevron_left, { if (current != null) section = parent else onBack() })
-                Text(current?.title ?: "Pengaturan", style = T.section, modifier = Modifier.weight(1f))
+            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+                RoundBack { if (current != null) section = parent else if (profileOpen) profileOpen = false else onBack() }
+                if (!profileOpen) {
+                    Text(current?.title ?: "Pengaturan", style = T.screen.copy(fontSize = 34.sp), modifier = Modifier.padding(start = 4.dp, top = 14.dp, bottom = 6.dp))
+                }
             }
         }
 
-        if (current == null) {
-            // ------------------------------------------------ halaman utama: akun + daftar kategori
+        val name = account.name.ifBlank { if (account.mode == AccountMode.GOOGLE) "Akun Google" else "Tamu" }
+        if (current == null && profileOpen) {
+            // ------------------------------------------------ halaman profil
             item {
-                // kartu profil gaya Mochy: nama dan foto dari akun (tamu maupun Google)
-                Row(
-                    Modifier.fillMaxWidth().padding(16.dp).clip(RoundedCornerShape(28.dp)).background(SearchColors.Field).padding(18.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    ProfileAvatar(account.photo, account.name.ifBlank { "Tamu" }, 56.dp)
-                    Spacer(Modifier.width(14.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            account.name.ifBlank { if (account.mode == AccountMode.GOOGLE) "Akun Google" else "Tamu" },
-                            style = T.title,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        if (account.mode == AccountMode.GOOGLE && account.email.isNotBlank()) {
-                            Text(account.email, style = T.small, color = AlterColors.Sub, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        } else if (account.mode != AccountMode.GOOGLE) {
-                            Text("Profil lokal di perangkat ini", style = T.small, color = AlterColors.Sub, maxLines = 1)
-                        }
-                    }
+                Column(Modifier.fillMaxWidth().padding(bottom = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    ProfileAvatar(account.photo, name, 120.dp)
+                    Text(name, style = T.screen.copy(fontSize = 28.sp), modifier = Modifier.padding(top = 16.dp))
+                    Text(if (account.mode == AccountMode.GOOGLE) account.email else "Profil lokal di perangkat ini", style = T.small, color = AlterColors.Sub)
+                    Text("Ubah foto", style = T.button, modifier = Modifier.padding(top = 14.dp).clip(CircleShape).background(GroupBg).clickable { editProfile = true }.padding(horizontal = 24.dp, vertical = 10.dp))
                 }
             }
             item {
-                Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+                Group {
+                    GroupRow(R.drawable.ic_user, "Ubah nama") { editProfile = true }
+                    GroupRow(R.drawable.ic_chart, "Lihat statistik") { ui.navigate(Route.Stats) }
+                }
+            }
+            item {
+                Group {
                     if (account.mode == AccountMode.GOOGLE) {
-                        Box(
-                            Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(50))
-                                .border(1.dp, Color.White.copy(alpha = 0.5f), RoundedCornerShape(50))
-                                .clickable { confirmSignOut = true }
-                                .padding(vertical = 13.dp),
-                            contentAlignment = Alignment.Center,
-                        ) { Text("Keluar", style = T.button) }
+                        GroupRow(R.drawable.ic_arrow_up, "Keluar", tint = Color(0xFFFF453A)) { confirmSignOut = true }
                     } else {
-                        PillButton("Masuk dengan Google", onLogin, Modifier.fillMaxWidth())
+                        GroupRow(R.drawable.ic_user, "Masuk dengan Google", onClick = onLogin)
                     }
                 }
             }
-            item { Spacer(Modifier.size(8.dp)) }
-            Section.entries.filter { it != Section.NOWPLAYING }.forEach { sec ->
-                item(key = sec.name) {
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 4.dp)
-                            .clip(RoundedCornerShape(20.dp))
-                            .background(SearchColors.Field)
-                            .clickable { section = sec }
-                            .padding(horizontal = 20.dp, vertical = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        // ikon bulat terang dengan ikon gelap, seperti baris pengaturan Mochy
-                        Box(Modifier.size(36.dp).clip(CircleShape).background(Color(0xFFE5E5EA)), contentAlignment = Alignment.Center) {
-                            Ic(sec.icon, tint = Color(0xFF1C1C1E), size = 18.dp)
+        } else if (current == null) {
+            // ------------------------------------------------ halaman utama gaya kelompok kartu
+            item {
+                androidx.compose.foundation.text.BasicTextField(
+                    query, { query = it }, singleLine = true, textStyle = T.title.copy(color = Color.White),
+                    cursorBrush = androidx.compose.ui.graphics.SolidColor(Color.White),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                    decorationBox = { field ->
+                        Row(Modifier.clip(CircleShape).background(GroupBg).padding(horizontal = 20.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Ic(R.drawable.ic_search, tint = AlterColors.Sub, size = 20.dp)
+                            Spacer(Modifier.width(12.dp))
+                            Box { if (query.isEmpty()) Text("Cari di pengaturan", style = T.title, color = AlterColors.Sub); field() }
                         }
-                        Spacer(Modifier.width(16.dp))
-                        Text(sec.title, style = T.title, modifier = Modifier.weight(1f))
-                        Ic(R.drawable.ic_chevron_right, tint = AlterColors.Sub)
+                    },
+                )
+            }
+            if (query.isBlank()) {
+                item { Text("Akun Mivio", style = T.small, color = AlterColors.Sub, modifier = Modifier.padding(start = 32.dp, top = 12.dp)) }
+                item {
+                    Group {
+                        Row(Modifier.fillMaxWidth().clickable { profileOpen = true }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                            ProfileAvatar(account.photo, name, 48.dp)
+                            Spacer(Modifier.width(14.dp))
+                            Text(name, style = T.title, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Ic(R.drawable.ic_chevron_right, tint = AlterColors.Sub)
+                        }
+                        GroupRow(R.drawable.ic_arrow_up, "Cadangkan sekarang") { exportLauncher.launch("mivio-cadangan.json") }
+                        GroupRow(R.drawable.ic_download, "Pulihkan dari berkas") { importLauncher.launch(arrayOf("application/json", "*/*")) }
                     }
+                }
+            }
+            val groups = listOf(
+                listOf(Section.PLAYBACK, Section.LYRICS, Section.AUDIO),
+                listOf(Section.VISUALY, Section.DYNAMIC, Section.GAME),
+                listOf(Section.SOURCES, Section.IMPORT, Section.LOCAL, Section.RECO),
+                listOf(Section.DOWNLOADS, Section.DATA, Section.DEBUG),
+            )
+            groups.forEach { g ->
+                val shown = g.filter { it.title.contains(query.trim(), ignoreCase = true) }
+                if (shown.isNotEmpty()) {
+                    item(key = "g" + g.first().name) { Group { shown.forEach { sec -> GroupRow(sec.icon, sec.title) { section = sec } } } }
                 }
             }
         } else {
@@ -815,6 +825,25 @@ fun SettingsScreen(padding: PaddingValues, onBack: () -> Unit, onLogin: () -> Un
             },
         )
     }
+    if (editProfile) {
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = { editProfile = false },
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+        ) {
+            ProfileSetupScreen(
+                title = "Edit profil",
+                subtitle = "Ubah nama dan foto profilmu.",
+                confirmLabel = "Simpan",
+                initialName = account.name,
+                initialPhoto = account.photo,
+                onBack = { editProfile = false },
+                onDone = { n, p ->
+                    app.account.updateProfile(n, p, context)
+                    editProfile = false
+                },
+            )
+        }
+    }
     if (confirmSignOut) {
         ConfirmDialog(
             title = "Keluar dari akun?",
@@ -931,7 +960,7 @@ private fun SettingRow(
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 4.dp)
             .clip(RoundedCornerShape(20.dp))
-            .background(SearchColors.Field)
+            .background(GroupBg)
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .padding(horizontal = 20.dp, vertical = 15.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -952,11 +981,40 @@ private fun ChipSetting(title: String, chips: @Composable () -> Unit) {
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 4.dp)
             .clip(RoundedCornerShape(20.dp))
-            .background(SearchColors.Field)
+            .background(GroupBg)
             .padding(horizontal = 20.dp, vertical = 14.dp),
     ) {
         Text(title, style = T.title)
         Spacer(Modifier.size(8.dp))
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) { chips() }
+    }
+}
+
+private val GroupBg = Color(0xFF1A1D20)
+
+@Composable
+private fun RoundBack(onClick: () -> Unit) {
+    Box(Modifier.size(48.dp).clip(CircleShape).background(GroupBg), contentAlignment = Alignment.Center) {
+        IconBtn(R.drawable.ic_chevron_left, onClick)
+    }
+}
+
+@Composable
+private fun Group(content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+    androidx.compose.foundation.layout.Column(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).clip(RoundedCornerShape(20.dp)).background(GroupBg),
+        content = content,
+    )
+}
+
+@Composable
+private fun GroupRow(@DrawableRes icon: Int, title: String, tint: Color = Color.White, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(30.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFF7C838C)), contentAlignment = Alignment.Center) {
+            Ic(icon, tint = Color.White, size = 18.dp)
+        }
+        Spacer(Modifier.width(14.dp))
+        Text(title, style = T.title, color = tint, modifier = Modifier.weight(1f))
+        Ic(R.drawable.ic_chevron_right, tint = AlterColors.Sub)
     }
 }

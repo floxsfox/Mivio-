@@ -219,7 +219,7 @@ private fun Logo(modifier: Modifier) {
 }
 
 @Composable
-private fun Orb(time: () -> Float, modifier: Modifier) {
+internal fun Orb(time: () -> Float, modifier: Modifier) {
     val dots = remember {
         List(420) { i ->
             val y = 1f - 2f * (i + .5f) / 420f

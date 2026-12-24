@@ -418,7 +418,10 @@ fun HomeScreen(padding: PaddingValues, onEntry: (Entry) -> Unit) {
                         Text(account.name, style = T.small, color = AlterColors.Sub, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
-                IconBtn(R.drawable.ic_history, { ui.navigate(Route.Recent) })
+                // profil: ketuk untuk membuka rekap story
+                Box(Modifier.padding(start = 2.dp, end = 6.dp).size(36.dp).clip(CircleShape).clickable { ui.navigate(Route.Story) }) {
+                    ProfileAvatar(account.photo, account.name.ifBlank { "Tamu" }, 36.dp)
+                }
             }
         }
     }
