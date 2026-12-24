@@ -48,6 +48,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -89,6 +90,7 @@ fun MiniPlayer(state: PlayerUiState, backdrop: BackdropState, onOpen: () -> Unit
     var collapsed by remember { mutableStateOf(false) }
     val isCollapsed = collapsed && canCollapse
 
+    val morph = LocalPlayerMorph.current
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val full = maxWidth
         val sizeSpec = spring<androidx.compose.ui.unit.Dp>(dampingRatio = 0.82f, stiffness = Spring.StiffnessMediumLow)
@@ -101,6 +103,7 @@ fun MiniPlayer(state: PlayerUiState, backdrop: BackdropState, onOpen: () -> Unit
                     .align(Alignment.CenterStart)
                     .then(if (canCollapse) Modifier.width(width).height(height) else Modifier.fillMaxWidth())
                     .graphicsLayer { translationX = offsetX * 0.45f }
+                    .onGloballyPositioned { morph?.miniCoords = it }
                     .then(
                         if (isCollapsed) {
                             Modifier.combinedClickable(onClick = { collapsed = false }, onLongClick = onOpen)
@@ -158,6 +161,7 @@ private val MiniExpandedHeight = 76.dp
 /** Bentuk bulat: sampul bundar di tengah, cincin cyan tipis di sekelilingnya yang terisi mengikuti kemajuan lagu. */
 @Composable
 private fun CollapsedMini(song: Song, artScale: Float, progress: Float) {
+    val morph = LocalPlayerMorph.current
     val ring = AlterColors.Red
     Box(Modifier.size(MiniCollapsedSize), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
@@ -169,7 +173,7 @@ private fun CollapsedMini(song: Song, artScale: Float, progress: Float) {
         }
         Artwork(
             song.thumbnail,
-            Modifier.size(50.dp).graphicsLayer {
+            Modifier.size(50.dp).onGloballyPositioned { morph?.miniArtCoords = it }.graphicsLayer {
                 scaleX = artScale
                 scaleY = artScale
             },
@@ -190,6 +194,7 @@ private fun ExpandedMini(
     onCollapse: () -> Unit,
 ) {
     val app = AlterApp.instance
+    val morph = LocalPlayerMorph.current
         Column {
             Row(
                 Modifier.padding(start = 10.dp, end = 6.dp, top = 9.dp, bottom = 6.dp),
@@ -198,7 +203,7 @@ private fun ExpandedMini(
                 Box(Modifier.noRippleClickable(onCollapse)) {
                 Artwork(
                     song.thumbnail,
-                    Modifier.size(46.dp).graphicsLayer {
+                    Modifier.size(46.dp).onGloballyPositioned { morph?.miniArtCoords = it }.graphicsLayer {
                         scaleX = artScale
                         scaleY = artScale
                     },

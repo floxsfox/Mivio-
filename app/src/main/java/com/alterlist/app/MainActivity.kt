@@ -18,13 +18,7 @@ import com.alterlist.app.ui.AlterTheme
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // kunci ke 60 Hz agar gerak kaca rata (bila perangkat punya mode 60 Hz)
-        @Suppress("DEPRECATION")
-        val layar = windowManager.defaultDisplay
-        layar.supportedModes.firstOrNull {
-            it.physicalWidth == layar.mode.physicalWidth && it.physicalHeight == layar.mode.physicalHeight &&
-                it.refreshRate in 59f..61f
-        }?.let { mode -> window.attributes = window.attributes.apply { preferredDisplayModeId = mode.modeId } }
+        pakaiRefreshRateTertinggi()
         // UI Alterlist selalu gelap: ikon status/navigasi harus terang walau HP memakai tema terang
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
@@ -38,6 +32,19 @@ class MainActivity : ComponentActivity() {
                     AlterRoot()
                 }
             }
+        }
+    }
+
+    /** Minta mode layar tercepat (90/120/144 Hz) pada resolusi yang sedang dipakai. */
+    private fun pakaiRefreshRateTertinggi() {
+        @Suppress("DEPRECATION")
+        val layar = windowManager.defaultDisplay
+        val terbaik = layar.supportedModes
+            .filter { it.physicalWidth == layar.mode.physicalWidth && it.physicalHeight == layar.mode.physicalHeight }
+            .maxByOrNull { it.refreshRate } ?: return
+        window.attributes = window.attributes.apply {
+            preferredDisplayModeId = terbaik.modeId
+            preferredRefreshRate = terbaik.refreshRate
         }
     }
 
