@@ -1,5 +1,6 @@
 package com.alterlist.app.ui
 
+import androidx.compose.ui.graphics.graphicsLayer
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
@@ -221,6 +222,9 @@ private fun MainShell(ui: UiController) {
     BackHandler(enabled = expanded) { expanded = false }
     BackHandler(enabled = stack.isNotEmpty() && !expanded) { stack.removeAt(stack.lastIndex) }
 
+    // tab Kamu layar penuh: dibaca di fase gambar, jadi tidak menyusun ulang layar saat panel digeser
+    val navHidden: () -> Float = { if (tab == Tab.YOU && stack.isEmpty()) ui.youImmersion else 0f }
+
     androidx.compose.runtime.CompositionLocalProvider(
         LocalDownloadedIds provides downloadedIds,
         com.alterlist.app.mochy.LocalGlassState provides glassState,
@@ -232,7 +236,7 @@ private fun MainShell(ui: UiController) {
         Scaffold(
             containerColor = AlterColors.Bg,
             bottomBar = {
-                Column {
+                Column(Modifier.graphicsLayer { translationY = navHidden() * size.height }) {
                     OfflineBanner(visible = !online)
                     SkinNavBar(
                         items = Tab.entries.map { NavSpec(it.label, it.icon, it.iconActive) },
@@ -314,6 +318,7 @@ private fun MainShell(ui: UiController) {
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
                     .height(fadeHeight)
+                    .graphicsLayer { alpha = 1f - navHidden() }
                     .background(
                         Brush.verticalGradient(
                             0.00f * solidAt to AlterColors.Bg.copy(alpha = 0.00f),
@@ -329,7 +334,7 @@ private fun MainShell(ui: UiController) {
             )
             AnimatedVisibility(
                 visible = miniVisible,
-                modifier = Modifier.align(Alignment.BottomCenter),
+                modifier = Modifier.align(Alignment.BottomCenter).graphicsLayer { translationY = navHidden() * size.height },
                 enter = slideInVertically(animationSpec = tween(350, easing = FastOutSlowInEasing), initialOffsetY = { it }) + fadeIn(),
                 exit = slideOutVertically(animationSpec = tween(250), targetOffsetY = { it }) + fadeOut(),
             ) {

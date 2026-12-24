@@ -28,7 +28,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -96,7 +95,7 @@ fun NowPlayingScreen(state: PlayerUiState, onClose: () -> Unit) {
     val downloads by app.downloader.progress.collectAsState()
     var panel by rememberSaveable { mutableStateOf(Panel.NONE) }
     val song = state.current
-    // tampilan Now Playing (Fitur debug): 0 Klasik, 1 Layar penuh, 2 Vinyl, 3 Kaca, 4 Poster
+    // tampilan Now Playing (Setelan > Visualy > Now Playing): 0 Klasik, 1 Layar penuh, 2 Vinyl, 3 Kaca, 4 Poster
     val npStyle = app.settings.state.collectAsState().value.debugNpStyle
     // gaya Poster (dari Mochy): bingkai panel di layar, dibagi antara lingkaran sampul (latar) dan panel kata
     val posterFrame = remember { MochyPosterFrame() }
@@ -198,9 +197,7 @@ fun NowPlayingScreen(state: PlayerUiState, onClose: () -> Unit) {
                     }
                 }
                 // deteksi perangkat audio (Bluetooth) di kanan, dekat tombol titik tiga
-                if (song != null) {
-                    Box(Modifier.widthIn(max = 132.dp), contentAlignment = Alignment.CenterEnd) { OutputPill() }
-                }
+                if (song != null) OutputIconPill()
                 IconBtn(R.drawable.ic_more_vert, { song?.let { ui.openMenu(it) } }, enabled = song != null)
             }
 
@@ -386,6 +383,27 @@ fun NowPlayingScreen(state: PlayerUiState, onClose: () -> Unit) {
                 LyricsPage(song, state, onClose = { panel = Panel.NONE })
             }
         }
+    }
+}
+
+/** Pil kecil berisi ikon perangkat audio aktif (speaker, kabel, Bluetooth); ketuk untuk memilih perangkat. */
+@Composable
+private fun OutputIconPill() {
+    val app = AlterApp.instance
+    val ui = LocalUi.current
+    val output by app.audioOutput.active.collectAsState()
+    val shape = RoundedCornerShape(50)
+    Box(
+        Modifier
+            .width(52.dp)
+            .height(32.dp)
+            .clip(shape)
+            .background(Color.White.copy(alpha = 0.10f))
+            .border(1.dp, Color.White.copy(alpha = 0.22f), shape)
+            .clickable { ui.outputOpen = true },
+        contentAlignment = Alignment.Center,
+    ) {
+        Ic(outputIcon(output.kind), tint = if (output.isBluetooth) Color(0xFF6FB6FF) else Color.White, size = 18.dp)
     }
 }
 

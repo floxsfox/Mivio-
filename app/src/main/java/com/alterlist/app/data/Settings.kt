@@ -51,7 +51,7 @@ data class AppSettingsState(
     val uiStyle: String = UiStyle.MIVIO.key,
     /** Fitur debug: Visual nada (cincin nada Do Re Mi) ikut dalam putaran ketuk sampul. */
     val debugNoteVisual: Boolean = false,
-    /** Fitur debug: tampilan Now Playing (0 Klasik, 1 Layar penuh, 2 Vinyl, 3 Kaca, 4 Poster). */
+    /** Tampilan Now Playing, dipilih di Setelan > Visualy > Now Playing (0 Klasik, 1 Layar penuh, 2 Vinyl, 3 Kaca, 4 Poster). */
     val debugNpStyle: Int = 0,
     /** Fitur debug: lirik di layar kunci dengan panel kaca cair. */
     val lockLyrics: Boolean = false,

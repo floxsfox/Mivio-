@@ -1,5 +1,6 @@
 package com.alterlist.app.ui
 
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -52,6 +53,9 @@ class UiController {
     var infoSong by mutableStateOf<Song?>(null)
     var queueSaveOpen by mutableStateOf(false)
     var posterOpen by mutableStateOf(false)
+
+    /** Seberapa jauh tab Kamu masuk layar penuh (0..1); navbar dan mini player turun sebesar ini. */
+    var youImmersion by mutableFloatStateOf(0f)
 
     var navigate: (Route) -> Unit = {}
     var openPlayer: () -> Unit = {}

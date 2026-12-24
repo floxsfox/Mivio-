@@ -1,6 +1,18 @@
 // Disalin dari Mochy Music (github, berkas: ui/player/styles/AlternatePlayerStyles.kt (PosterText, CreditLine, CircleCover)). Perubahan dari aslinya ditandai "[Mivio]".
 package com.alterlist.app.mochy
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.graphics.StrokeCap
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.sin
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -78,7 +90,7 @@ import kotlinx.coroutines.flow.collectLatest
 
 // ===== Asli dari Mochy: kata-kata poster, baris kredit, dan lingkaran sampul =====
 
-// the poster's words and credits, with lyrics they're performed big and the title sits small under them, without lyrics the title is the big words, and the big title slides down and shrinks into its small place when lyrics are found
+// [Mivio] area besar hanya untuk lirik; judul dan artis selalu di baris bawah (di Mochy judul besar mengisi area lirik)
 @Composable
 private fun androidx.compose.foundation.layout.ColumnScope.PosterText(
     lines: List<LyricsEntry>,
@@ -88,93 +100,28 @@ private fun androidx.compose.foundation.layout.ColumnScope.PosterText(
     r: Responsive,
     baseSize: TextUnit,
     gap: Dp,
-    /** how far the words are pushed aside (px), read as they're drawn */
-    push: () -> Offset = { Offset.Zero },
 ) {
-    val hasLyrics = lines.isNotEmpty()
-    val found = remember { androidx.compose.animation.core.Animatable(if (hasLyrics) 1f else 0f) }
-    androidx.compose.runtime.LaunchedEffect(hasLyrics) {
-        found.animateTo(
-            if (hasLyrics) 1f else 0f,
-            androidx.compose.animation.core.tween(820, easing = androidx.compose.animation.core.CubicBezierEasing(0.3f, 0f, 0.1f, 1f)),
-        )
-    }
-    val titleShown by remember { androidx.compose.runtime.derivedStateOf { found.value < 0.999f } }
-    // the column, the big title and the small title, where the slide runs from and to, measured against the column so a turned poster slides along its own axes
-    val places = remember { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(3) }
-    val smallTitle = r.sp(0.05f, 17f, 22f)
-
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .weight(1f)
-            .graphicsLayer {
-                val o = push()
-                translationX = o.x
-                translationY = o.y
-            }
-            .onPlaced { places[0] = it },
+            .weight(1f),
     ) {
-        if (hasLyrics) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer {
-                        val f = found.value
-                        if (f < 0.999f) alpha = ((f - 0.25f) / 0.75f).coerceIn(0f, 1f)
-                    },
-            ) {
-                ExpressiveLyrics(
-                    lines = lines,
-                    position = position, // [Mivio] selisih lirik sudah ditambahkan oleh pemanggil (pengaturan Offset lirik Mivio)
-                    color = tones.ink,
-                    baseSize = baseSize,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            }
-        }
-        if (titleShown) {
-            Box(
-                modifier = Modifier
-                    .onPlaced { places[1] = it }
-                    .graphicsLayer {
-                        val f = found.value
-                        val column = places[0]
-                        val from = places[1]
-                        val to = places[2]
-                        if (f > 0.0005f && column != null && from != null && to != null &&
-                            column.isAttached && from.isAttached && to.isAttached
-                        ) {
-                            val a = column.localPositionOf(from, Offset.Zero)
-                            val b = column.localPositionOf(to, Offset.Zero)
-                            translationX = (b.x - a.x) * f
-                            translationY = (b.y - a.y) * f
-                        }
-                        val s = 1f + (smallTitle.value / baseSize.value - 1f) * f
-                        scaleX = s
-                        scaleY = s
-                        transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0f)
-                        // it becomes the small title in the last part of the slide
-                        alpha = 1f - ((f - 0.6f) / 0.35f).coerceIn(0f, 1f)
-                    },
-            ) {
-                ExpressiveTitle(text = track.title, baseSize = baseSize, color = tones.ink)
-            }
+        if (lines.isNotEmpty()) {
+            ExpressiveLyrics(
+                lines = lines,
+                position = position, // [Mivio] selisih lirik sudah ditambahkan oleh pemanggil (pengaturan Offset lirik Mivio)
+                color = tones.ink,
+                baseSize = baseSize,
+                modifier = Modifier.fillMaxSize(),
+            )
         }
     }
     Spacer(Modifier.height(gap))
+    CreditLine(track.title, color = tones.ink, style = posterType(r.sp(0.062f, 20f, 26f), FontWeight.Bold))
     if (track.artist.isNotBlank()) {
-        CreditLine(track.artist, color = tones.inkSoft, style = posterType(r.sp(0.034f, 12f, 15f), FontWeight.SemiBold))
+        Spacer(Modifier.height(3.dp))
+        CreditLine(track.artist, color = tones.inkSoft, style = posterType(r.sp(0.036f, 13f, 16f), FontWeight.SemiBold))
     }
-    Spacer(Modifier.height(3.dp))
-    CreditLine(
-        track.title,
-        color = tones.inkSoft,
-        style = posterType(smallTitle, FontWeight.Bold),
-        modifier = Modifier
-            .onPlaced { places[2] = it }
-            .graphicsLayer { alpha = ((found.value - 0.6f) / 0.4f).coerceIn(0f, 1f) },
-    )
 }
 
 // one line of the poster's credits, too long for the line it scrolls by every few seconds and fades where it's cut, and a right to left name starts at its right edge and scrolls the other way
@@ -292,6 +239,55 @@ private fun CircleCover(
 class MochyPosterFrame {
     var topPx by androidx.compose.runtime.mutableFloatStateOf(0f)
     var bottomPx by androidx.compose.runtime.mutableFloatStateOf(0f)
+
+    /** Lagu tanpa lirik: gambar visualizer mengelilingi sampul. */
+    var ring by mutableStateOf(false)
+    var playing by mutableStateOf(false)
+}
+
+/**
+ * Batang-batang yang mengikuti garis lingkaran sampul. Gerakannya animasi saat lagu jalan (belum membaca suara asli).
+ * [center] dan [radius] dalam kelipatan [unit], sama dengan sampulnya.
+ */
+@Composable
+private fun CoverRing(center: Offset, radius: Float, unit: Dp, playing: Boolean, modifier: Modifier) {
+    var time by remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(playing) {
+        if (!playing) return@LaunchedEffect
+        var last = withFrameNanos { it }
+        while (true) {
+            withFrameNanos { now ->
+                time += (now - last) / 1e9f
+                last = now
+            }
+        }
+    }
+    val level by animateFloatAsState(if (playing) 1f else 0f, tween(600), label = "ringLevel")
+    Canvas(modifier) {
+        val u = unit.toPx()
+        val c = Offset(center.x * u, center.y * u)
+        val inner = radius * u + 8.dp.toPx()
+        val toRad = (PI / 180.0).toFloat()
+        // hanya busur yang terlihat: mulai di bawah bar atas sampai tepi kiri layar
+        var angle = 15f * toRad
+        val end = 96f * toRad
+        val step = 7.dp.toPx() / inner
+        var i = 0
+        while (angle <= end) {
+            val wave = abs(sin(time * 5.2f + i * 0.55f) * sin(time * 2.3f + i * 0.21f))
+            val length = 4.dp.toPx() + level * wave * 30.dp.toPx()
+            val direction = Offset(cos(angle), sin(angle))
+            drawLine(
+                Color.White.copy(alpha = 0.35f + 0.45f * wave * level),
+                c + direction * inner,
+                c + direction * (inner + length),
+                strokeWidth = 3.dp.toPx(),
+                cap = StrokeCap.Round,
+            )
+            angle += step
+            i++
+        }
+    }
 }
 
 // Lebar poster: lingkaran tidak boleh terlalu besar; sisakan sekitar 235dp di bawahnya untuk lirik dan kredit (tinggi lingkaran = 1.24 x lebar).
@@ -316,6 +312,7 @@ fun MochyPosterBackdrop(url: String?, frame: MochyPosterFrame, modifier: Modifie
             unit = posterW,
             modifier = Modifier.fillMaxWidth().height(posterW * 1.22f),
         )
+        if (frame.ring) CoverRing(Offset(0.13f, 0.06f), 1.14f, posterW, frame.playing, Modifier.fillMaxSize())
     }
 }
 
@@ -336,11 +333,18 @@ fun MochyPosterWords(
     val tones = rememberMochyTones(seed)
     val r = rememberResponsive()
     val track = remember(song.id, song.title, song.artist) { StyleTrack(song.title, song.artist, song.album.orEmpty(), song.thumbnail) }
+    var loaded by remember(song.id) { mutableStateOf(false) }
     val lyrics by produceState<Lyrics?>(null, song.id) {
         value = null
         value = runCatching { app.lyrics.get(song) }.getOrNull()
+        loaded = true
     }
     val lines = remember(lyrics) { mochyEntries(lyrics) }
+    SideEffect {
+        frame.ring = loaded && lines.isEmpty()
+        frame.playing = isPlaying
+    }
+    DisposableEffect(frame) { onDispose { frame.ring = false } }
     val smooth = rememberSmoothPosition(positionMs, isPlaying)
     val offsetMs = settings.lyricOffsetMs
     val position = remember(smooth, offsetMs) { LivePosition(read = { smooth.value + offsetMs }, tick = { smooth.value }) }

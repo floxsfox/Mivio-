@@ -1,5 +1,10 @@
 package com.alterlist.app.ui
 
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -64,6 +69,7 @@ import java.io.File
 
 private enum class Section(val title: String, @DrawableRes val icon: Int) {
     VISUALY("Visualy", R.drawable.ic_sparkle),
+    NOWPLAYING("Now Playing", R.drawable.ic_album), // sub-halaman Visualy, tidak tampil di daftar utama
     PLAYBACK("Pemutaran", R.drawable.ic_play),
     SOURCES("Sumber musik", R.drawable.ic_music_note),
     AUDIO("Audio", R.drawable.ic_sliders),
@@ -158,13 +164,14 @@ fun SettingsScreen(padding: PaddingValues, onBack: () -> Unit, onLogin: () -> Un
             }
         }
 
-    BackHandler(enabled = section != null) { section = null }
+    val parent = if (section == Section.NOWPLAYING) Section.VISUALY else null
+    BackHandler(enabled = section != null) { section = parent }
     val current = section
 
     LazyColumn(Modifier.fillMaxSize().statusBarsPadding(), contentPadding = PaddingValues(bottom = padding.calculateBottomPadding() + 24.dp)) {
         item {
             Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconBtn(R.drawable.ic_chevron_left, { if (current != null) section = null else onBack() })
+                IconBtn(R.drawable.ic_chevron_left, { if (current != null) section = parent else onBack() })
                 Text(current?.title ?: "Pengaturan", style = T.section, modifier = Modifier.weight(1f))
             }
         }
@@ -212,7 +219,7 @@ fun SettingsScreen(padding: PaddingValues, onBack: () -> Unit, onLogin: () -> Un
                 }
             }
             item { Spacer(Modifier.size(8.dp)) }
-            Section.entries.forEach { sec ->
+            Section.entries.filter { it != Section.NOWPLAYING }.forEach { sec ->
                 item(key = sec.name) {
                     Row(
                         Modifier
@@ -238,6 +245,14 @@ fun SettingsScreen(padding: PaddingValues, onBack: () -> Unit, onLogin: () -> Un
             when (current) {
                 Section.VISUALY -> {
                     item {
+                        SettingRow(
+                            "Now Playing",
+                            value = NP_STYLES[st.debugNpStyle.coerceIn(0, NP_STYLES.lastIndex)].first,
+                            onClick = { section = Section.NOWPLAYING },
+                        ) { Ic(R.drawable.ic_chevron_right, tint = AlterColors.Sub) }
+                    }
+                    item { SettingsHeader("Tema aplikasi") }
+                    item {
                         Text(
                             "Pilih tampilan aplikasi. Perubahan langsung berlaku di seluruh aplikasi tanpa perlu membuka ulang.",
                             style = T.small,
@@ -248,6 +263,21 @@ fun SettingsScreen(padding: PaddingValues, onBack: () -> Unit, onLogin: () -> Un
                     UiStyle.entries.forEach { style ->
                         item(key = "visualy_" + style.key) {
                             StyleCard(style, selected = st.uiStyle == style.key) { app.settings.setUiStyle(style) }
+                        }
+                    }
+                }
+                Section.NOWPLAYING -> {
+                    item {
+                        Text(
+                            "Pilih tampilan layar pemutar. Langsung berlaku.",
+                            style = T.small,
+                            color = AlterColors.Sub,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                        )
+                    }
+                    NP_STYLES.forEachIndexed { i, p ->
+                        item(key = "nowplaying_$i") {
+                            NowPlayingStyleCard(i, p.first, p.second, selected = st.debugNpStyle == i) { app.settings.setDebugNpStyle(i) }
                         }
                     }
                 }
@@ -643,25 +673,6 @@ fun SettingsScreen(padding: PaddingValues, onBack: () -> Unit, onLogin: () -> Un
                             modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
                         )
                     }
-                    item {
-                        Text(
-                            "Tampilan Now Playing",
-                            style = T.title,
-                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
-                        )
-                        Row(
-                            Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            NP_STYLES.forEachIndexed { i, p -> AlterChip(p.first, st.debugNpStyle == i, { app.settings.setDebugNpStyle(i) }) }
-                        }
-                        Text(
-                            NP_STYLES[st.debugNpStyle.coerceIn(0, NP_STYLES.lastIndex)].second,
-                            style = T.tiny,
-                            color = AlterColors.Muted,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                        )
-                    }
                     item { SettingRow("Info audio di Now Playing") { AlterSwitch(st.audioInfo) { app.settings.setAudioInfo(it) } } }
                     item {
                         SettingRow("Bersihkan cache lirik") {
@@ -864,8 +875,64 @@ private val NP_STYLES =
         "Layar penuh" to "Sampul memenuhi seluruh layar, kontrol di atas bayangan gelap. Terinspirasi tes desain layar penuh YouTube Music dan gaya Apple Music.",
         "Vinyl" to "Sampul menjadi label piringan hitam yang berputar saat lagu jalan, dengan lengan jarum. Terinspirasi desain player vinyl di Dribbble/Behance dan usulan di komunitas Spotify.",
         "Kaca" to "Sampul diburamkan jadi latar dan sampul asli dibingkai panel kaca. Terinspirasi Apple Music dan konsep Spotify bergaya kaca.",
-        "Poster" to "Gaya Poster dari Mochy: sampul bulat besar dari pojok kiri atas, lirik dan judul bertipografi poster di bawahnya.",
+        "Poster" to "Gaya Poster dari Mochy: sampul bulat besar dari pojok kiri atas, lirik besar di bawahnya, judul di baris bawah. Tanpa lirik, visualizer mengelilingi sampul.",
     )
+
+/** Kartu pilihan gaya Now Playing dengan gambaran kecil tata letaknya. */
+@Composable
+private fun NowPlayingStyleCard(style: Int, name: String, description: String, selected: Boolean, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(22.dp)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 5.dp)
+            .clip(shape)
+            .background(SearchColors.Field)
+            .border(1.dp, if (selected) Color.White.copy(alpha = 0.85f) else Color.Transparent, shape)
+            .clickable(onClick = onClick)
+            .padding(14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Canvas(Modifier.size(width = 54.dp, height = 96.dp).clip(RoundedCornerShape(10.dp))) {
+            val w = size.width
+            val h = size.height
+            val art = Color.White.copy(alpha = 0.38f)
+            val line = Color.White.copy(alpha = 0.75f)
+            val round = CornerRadius(3.dp.toPx())
+            drawRect(Color(0xFF0C0C0E))
+            when (style) {
+                0 -> drawRoundRect(art, Offset(w * 0.14f, h * 0.13f), Size(w * 0.72f, w * 0.72f), round)
+                1 -> drawRect(Color.White.copy(alpha = 0.26f), Offset.Zero, Size(w, h * 0.66f))
+                2 -> {
+                    val c = Offset(w * 0.5f, h * 0.34f)
+                    drawCircle(Color(0xFF2A2A2E), w * 0.40f, c)
+                    drawCircle(Color.White.copy(alpha = 0.16f), w * 0.29f, c, style = Stroke(1.dp.toPx()))
+                    drawCircle(art, w * 0.16f, c)
+                }
+                3 -> {
+                    drawRect(Color.White.copy(alpha = 0.12f))
+                    drawRoundRect(Color.White.copy(alpha = 0.14f), Offset(w * 0.10f, h * 0.10f), Size(w * 0.80f, w * 0.80f), round)
+                    drawRoundRect(art, Offset(w * 0.20f, h * 0.10f + w * 0.10f), Size(w * 0.60f, w * 0.60f), round)
+                }
+                else -> drawCircle(art, w * 1.05f, Offset(w * 0.12f, -h * 0.08f))
+            }
+            drawRoundRect(line, Offset(w * 0.14f, h * 0.66f), Size(w * 0.52f, 3.dp.toPx()), round)
+            drawRoundRect(art, Offset(w * 0.14f, h * 0.72f), Size(w * 0.34f, 2.dp.toPx()), round)
+            drawRoundRect(art, Offset(w * 0.14f, h * 0.80f), Size(w * 0.72f, 2.dp.toPx()), round)
+            drawCircle(line, 5.dp.toPx(), Offset(w * 0.5f, h * 0.90f))
+        }
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text(name, style = T.title)
+            Spacer(Modifier.size(4.dp))
+            Text(description, style = T.tiny, color = AlterColors.Sub)
+        }
+        Spacer(Modifier.width(10.dp))
+        Box(Modifier.size(20.dp).border(2.dp, Color.White.copy(alpha = if (selected) 1f else 0.35f), CircleShape), contentAlignment = Alignment.Center) {
+            if (selected) Box(Modifier.size(10.dp).clip(CircleShape).background(Color.White))
+        }
+    }
+}
 
 @Composable
 private fun SettingRow(

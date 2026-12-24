@@ -1,5 +1,12 @@
 package com.alterlist.app.ui
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
@@ -76,6 +83,10 @@ private class PanelState {
         private set
     private var peek = 0f
     private var job: Job? = null
+
+    /** 0 = posisi tengah atau lebih tinggi, 1 = panel di bawah (layar penuh). */
+    val progress: Float
+        get() = if (peek > mid) ((y - mid) / (peek - mid)).coerceIn(0f, 1f) else 0f
 
     private fun stop(index: Int): Float =
         when (index) {
@@ -174,11 +185,21 @@ fun YouScreen(padding: PaddingValues) {
             }
         }
 
+    // navbar dan mini player (digambar di Root) ikut turun mengikuti panel
+    LaunchedEffect(panel) { snapshotFlow { panel.progress }.collect { ui.youImmersion = it } }
+    DisposableEffect(Unit) { onDispose { ui.youImmersion = 0f } }
+    BackHandler(enabled = panel.anchor == PANEL_PEEK && !LocalNavCovered.current) { panel.animateTo(scope, PANEL_MID) }
+
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val screen = constraints.maxHeight.toFloat()
-        val mid = with(density) { (topInset + 300.dp).toPx() }.coerceAtMost(screen * 0.55f)
-        val peek = (screen - with(density) { (padding.calculateBottomPadding() + 100.dp).toPx() }).coerceAtLeast(mid)
+        val systemNav = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+        val mid = with(density) { (topInset + 350.dp).toPx() }.coerceAtMost(screen * 0.56f)
+        // bawah: hanya pegangan panel yang tersisa di atas tombol navigasi ponsel
+        val peek = (screen - with(density) { (systemNav + 44.dp).toPx() }).coerceAtLeast(mid)
         panel.resize(mid, peek)
+        // kartu di tengah antara judul "Kamu" dan panel; saat layar penuh bergeser ke tengah layar
+        val cardMid = (with(density) { (topInset + 66.dp).toPx() } + mid) / 2f
+        val cardFull = screen * 0.48f
 
         // kartu 3D dari source kiriman pengguna (card/MivioCard.kt)
         MivioCardStage(
@@ -186,7 +207,7 @@ fun YouScreen(padding: PaddingValues) {
             name = name,
             date = "${lib.streak} hari beruntun",
             userId = cardNumber,
-            area = { maxOf(panel.y, panel.mid) },
+            centerY = { cardMid + (cardFull - cardMid) * panel.progress },
             fade = { (panel.y / panel.mid).coerceIn(0f, 1f) },
         )
         Text("Kamu", style = T.screen, color = Color.White, modifier = Modifier.padding(start = 20.dp, top = topInset + 14.dp))
@@ -236,7 +257,10 @@ fun YouScreen(padding: PaddingValues) {
                     "Apa yang ingin kamu lakukan?",
                     style = T.title.copy(fontSize = 22.sp, fontWeight = FontWeight.Bold),
                     color = Color.White,
-                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 14.dp),
+                    modifier =
+                        Modifier
+                            .padding(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 14.dp)
+                            .graphicsLayer { alpha = ((1f - panel.progress) * 4f).coerceIn(0f, 1f) },
                 )
             }
             LazyColumn(
