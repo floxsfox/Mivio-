@@ -155,8 +155,6 @@ fun HomeScreen(padding: PaddingValues, onEntry: (Entry) -> Unit) {
             RecoCarousel(picks, onPlay = { app.player.playSongs(picks, it) }, onEnd = { if (online) reload++ })
         }
 
-        item(key = "opens") { OpenStatsCard(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) }
-
         if (!online) {
             // ---------------------------------------------------- OFFLINE: beranda dihentikan
             item {

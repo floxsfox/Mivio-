@@ -138,6 +138,7 @@ fun SettingsScreen(padding: PaddingValues, onBack: () -> Unit, onLogin: () -> Un
     var profileOpen by rememberSaveable { mutableStateOf(false) }
     var editProfile by remember { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
+    var perfOpen by remember { mutableStateOf(false) }
     var confirmClearStats by remember { mutableStateOf(false) }
     var cacheTick by remember { mutableStateOf(0) }
 
@@ -243,6 +244,9 @@ fun SettingsScreen(padding: PaddingValues, onBack: () -> Unit, onLogin: () -> Un
                 listOf(Section.SOURCES, Section.IMPORT, Section.LOCAL, Section.RECO),
                 listOf(Section.DOWNLOADS, Section.DATA, Section.DEBUG),
             )
+            if ("Performa".contains(query.trim(), ignoreCase = true)) {
+                item(key = "perf") { Group { GroupRow(R.drawable.ic_equalizer, "Performa: " + Perf.names[Perf.level]) { perfOpen = true } } }
+            }
             groups.forEach { g ->
                 val shown = g.filter { it.title.contains(query.trim(), ignoreCase = true) }
                 if (shown.isNotEmpty()) {
@@ -825,6 +829,7 @@ fun SettingsScreen(padding: PaddingValues, onBack: () -> Unit, onLogin: () -> Un
             },
         )
     }
+    if (perfOpen) PerfDialog { perfOpen = false }
     if (editProfile) {
         androidx.compose.ui.window.Dialog(
             onDismissRequest = { editProfile = false },

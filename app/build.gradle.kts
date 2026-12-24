@@ -24,8 +24,8 @@ android {
         minSdk = 29
         targetSdk = 36
         // versionCode = mayor*10000 + minor*100 + patch (3.10.2 -> 31002): selalu naik, tidak pernah lebih kecil dari build lama
-        versionCode = 40906
-        versionName = "4.9.6"
+        versionCode = 40908
+        versionName = "4.9.8"
 
         // Satu APK untuk ARM 64-bit (arm64-v8a) dan ARM 32-bit (armeabi-v7a)
         ndk {

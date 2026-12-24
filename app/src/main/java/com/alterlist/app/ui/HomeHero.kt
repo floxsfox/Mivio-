@@ -24,10 +24,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.alterlist.app.R
 import com.alterlist.app.data.Song
-import com.alterlist.app.card.Orb
 import androidx.compose.foundation.Image
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import java.time.LocalDate
 import kotlinx.coroutines.delay
@@ -40,8 +38,8 @@ fun RecoCarousel(songs: List<Song>, onPlay: (Int) -> Unit, onEnd: () -> Unit) {
     if (songs.isEmpty()) return
     val pager = rememberPagerState { songs.size }
     val dragged by pager.interactionSource.collectIsDraggedAsState()
-    LaunchedEffect(dragged, songs) {
-        if (dragged) return@LaunchedEffect
+    LaunchedEffect(dragged, songs, Perf.level) {
+        if (dragged || Perf.level >= 2) return@LaunchedEffect
         while (true) {
             delay(4500)
             if (pager.currentPage >= songs.lastIndex) {
@@ -102,14 +100,9 @@ fun OpenStatsCard(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val week = remember { OpenStats.week(context) }
     val today = LocalDate.now().dayOfWeek.value - 1
-    var time by remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(Unit) {
-        val start = withFrameNanos { it }
-        while (true) withFrameNanos { time = (it - start) / 1e9f }
-    }
     Column(modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Color(0xFF111A1F))) {
         Row(Modifier.fillMaxWidth().height(120.dp), verticalAlignment = Alignment.CenterVertically) {
-            Orb({ time }, Modifier.width(100.dp).fillMaxHeight().graphicsLayer { scaleX = -1f })
+            Globe(Modifier.padding(start = 10.dp).width(104.dp).fillMaxHeight())
             Spacer(Modifier.weight(1f))
             Column(Modifier.padding(end = 16.dp), horizontalAlignment = Alignment.End) {
                 Text("${week[today] ?: 0}x", style = T.hero.copy(fontSize = 34.sp), color = Cyan)

@@ -280,7 +280,18 @@ fun YouScreen(padding: PaddingValues) {
                         ActionTile("Edit profil", R.drawable.ic_user, Modifier.weight(1f)) { editing = true }
                     }
                 }
-                item { StreakCard(Modifier.padding(horizontal = 20.dp)) }
+                item {
+                    val scope = androidx.compose.runtime.rememberCoroutineScope()
+                    val ctx = androidx.compose.ui.platform.LocalContext.current
+                    val saved by AlterApp.instance.library.data.collectAsState()
+                    androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        StreakCard(Modifier.padding(horizontal = 20.dp))
+                        OpenStatsCard(Modifier.padding(horizontal = 20.dp))
+                        ActionTile("Editor poster", R.drawable.ic_sparkle, Modifier.padding(horizontal = 20.dp).fillMaxWidth()) {
+                            scope.launch { openPlaylistPoster(ctx, (saved.recent + saved.liked).distinctBy { it.id }.take(12)) }
+                        }
+                    }
+                }
                 item {
                     Text(
                         "Aktivitasmu",
