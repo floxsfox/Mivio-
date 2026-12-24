@@ -72,6 +72,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        com.alterlist.app.ui.OpenStats.record(this)
         AlterApp.instance.appForeground.value = true
     }
 
