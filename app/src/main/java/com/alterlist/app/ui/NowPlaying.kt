@@ -366,7 +366,10 @@ fun NowPlayingScreen(state: PlayerUiState, onClose: () -> Unit) {
                 }
                 Spacer(Modifier.height(8.dp))
             }
-            // halaman lirik penuh (meniru layar lirik Mochy): menutupi pemutar; tutup lewat pegangan, tarik ke bawah, atau Back
+        }
+        // halaman lirik penuh (meniru layar lirik Mochy): menutupi pemutar; tutup lewat pegangan, tarik ke bawah, atau Back.
+        // Harus di luar Column (langsung di Box) supaya benar-benar menimpa seluruh layar pemutar.
+        if (song != null) {
             androidx.compose.animation.AnimatedVisibility(
                 visible = panel == Panel.LYRICS,
                 enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(260)) +
