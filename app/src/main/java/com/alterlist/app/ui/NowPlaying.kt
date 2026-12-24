@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -179,22 +180,28 @@ fun NowPlayingScreen(state: PlayerUiState, onClose: () -> Unit) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 IconBtn(R.drawable.ic_chevron_down, onClose)
-                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        "SEDANG DIPUTAR",
-                        style = T.tiny.copy(fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp),
-                        color = Color.White.copy(alpha = 0.72f),
-                    )
-                    val sub = song?.album ?: song?.artist.orEmpty()
-                    if (sub.isNotBlank()) {
-                        Text(sub, style = T.small.copy(fontWeight = FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (npStyle == 4) {
+                    // gaya Poster: tanpa teks "Sedang diputar"
+                    Spacer(Modifier.weight(1f))
+                } else {
+                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(
+                            "SEDANG DIPUTAR",
+                            style = T.tiny.copy(fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp),
+                            color = Color.White.copy(alpha = 0.72f),
+                            maxLines = 1,
+                        )
+                        val sub = song?.album ?: song?.artist.orEmpty()
+                        if (sub.isNotBlank()) {
+                            Text(sub, style = T.small.copy(fontWeight = FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
                     }
                 }
+                // deteksi perangkat audio (Bluetooth) di kanan, dekat tombol titik tiga
+                if (song != null) {
+                    Box(Modifier.widthIn(max = 132.dp), contentAlignment = Alignment.CenterEnd) { OutputPill() }
+                }
                 IconBtn(R.drawable.ic_more_vert, { song?.let { ui.openMenu(it) } }, enabled = song != null)
-            }
-
-            if (song != null) {
-                Box(Modifier.fillMaxWidth().padding(top = 2.dp), contentAlignment = Alignment.Center) { OutputPill() }
             }
 
             if (song == null) {

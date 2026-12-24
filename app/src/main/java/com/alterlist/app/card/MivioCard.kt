@@ -18,6 +18,7 @@ import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -247,12 +248,14 @@ private fun Orb(time: () -> Float, modifier: Modifier) {
 }
 
 /**
- * [Mivio] Panggung kartu untuk layar Kamu: latar MIVIO bergerak + kartu 3D dalam tinggi tetap (bukan layar penuh).
+ * [Mivio] Panggung kartu untuk layar Kamu: latar MIVIO bergerak selayar penuh + kartu 3D.
+ * [area] = tinggi (px) daerah di atas panel, kartu berada di tengahnya. [fade] = kejelasan kartu (0..1).
  * Memakai Motion, Gyro, Background, dan Card3D di atas tanpa perubahan.
  */
 @Composable
 fun MivioCardStage(
     avatar: @Composable (Modifier) -> Unit, name: String, date: String, userId: String,
+    area: () -> Float, fade: () -> Float,
     modifier: Modifier = Modifier
 ) {
     val m = remember { Motion() }
@@ -268,9 +271,21 @@ fun MivioCardStage(
         }
     }
     Gyro(m)
-    BoxWithConstraints(modifier.fillMaxWidth().height(290.dp), Alignment.Center) {
+    BoxWithConstraints(modifier.fillMaxSize()) {
         val scale = minOf(maxWidth.value * .86f / 340f, 1.4f)
         Background { time }
-        Card3D(m, { time }, scale, avatar, name, date, userId)
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .layout { measurable, c ->
+                    val height = area().roundToInt().coerceIn(0, c.maxHeight)
+                    val placeable = measurable.measure(c.copy(minHeight = height, maxHeight = height))
+                    layout(placeable.width, height) { placeable.place(0, 0) }
+                }
+                .graphicsLayer { alpha = fade() },
+            Alignment.Center,
+        ) {
+            Card3D(m, { time }, scale, avatar, name, date, userId)
+        }
     }
 }
