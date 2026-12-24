@@ -20,13 +20,13 @@ Dibuat oleh **eliojioDev**. API: **InnerTubeX** (YouTube Music) dan **NewPipeExt
 - Pengaturan > Tentang > Developer: profil dan latar eliojioDev
 - Pengaturan > Log dan galat: crash, galat, dan jejak pemutaran dicatat di perangkat (`AppLog`); bisa dilihat, disalin, atau diunduh sebagai .txt. Alasan proses sebelumnya berakhir (crash / dimatikan sistem karena memori) dibaca dari sistem di Android 11+
 - Label ala Spotify: **E** (eksplisit) dan **SC** (SoundCloud) di daftar lagu, pemutar, dan menu lagu
-- Mode game: panel musik melayang + notifikasi lagu berikutnya (bola cover jatuh dari atas, memanjang jadi pil judul lagu, kembali jadi bola dan terlempar ke atas; bisa dimatikan di Pengaturan > Mode game)
+- Mode game: panel musik melayang bertema gelap beraksen putih dengan penanda tab cair + notifikasi lagu berikutnya (bola cover jatuh dari atas, memanjang jadi pil judul lagu, kembali jadi bola dan terlempar ke atas; bisa dimatikan di Pengaturan > Mode game)
 - Impor playlist dari Spotify, Apple Music, SoundCloud, dan YouTube Music (atau daftar judul / CSV); API SoundCloud bisa diganti di Pengaturan
 
 ## Build
 
 Workflow `.github/workflows/build.yml` membangun **satu APK rilis** dan menerbitkannya ke halaman **Releases**
-(tag `v<versionName>`). Versi saat ini: 4.8.2.
+(tag `v<versionName>`). Versi saat ini: 4.9.10.
 
 Build lokal: `./gradlew assembleRelease` (JDK 21, Android SDK 37).
 

@@ -464,6 +464,7 @@ private fun ArtworkPane(song: Song, playing: Boolean, npStyle: Int) {
                             .clip(shape)
                     },
                 )
+                .then(if (!bare) Modifier.morphArtTarget() else Modifier)
                 .pointerInput(song.id) {
                     var total = 0f
                     detectHorizontalDragGestures(

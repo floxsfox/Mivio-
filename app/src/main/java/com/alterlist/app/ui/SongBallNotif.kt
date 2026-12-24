@@ -26,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
@@ -146,8 +147,13 @@ fun SongBallNotif(song: Song, topOffsetDp: Float, onFinished: () -> Unit) {
                     .width(width)
                     .height(BallSize)
                     .clip(CircleShape)
-                    .background(Color(0xFF0E0F12))
-                    .border(1.dp, Color.White.copy(alpha = 0.12f), CircleShape),
+                    .background(Color(0xFF0B0C0F))
+                    // tepi kaca: terang di kiri atas dan kanan bawah, senada dengan panel mode game
+                    .border(
+                        1.dp,
+                        Brush.linearGradient(listOf(Color.White.copy(alpha = 0.55f), Color.White.copy(alpha = 0.08f), Color.White.copy(alpha = 0.35f))),
+                        CircleShape,
+                    ),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Artwork(overlayArt(song), Modifier.size(BallSize), CircleShape, px = 96)

@@ -10,15 +10,20 @@ import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -39,29 +44,36 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -75,16 +87,24 @@ import com.alterlist.app.fx.AudioFx
 import com.alterlist.app.fx.EqPreset
 import com.alterlist.app.fx.EqualizerFx
 import com.alterlist.app.fx.FxPreset
+import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlin.math.roundToInt
 
-internal val GameAccent = Color(0xFFFF3B30)
-internal val GameAccent2 = Color(0xFFFF8A3D)
-private val GameBgTop = Color(0xFF14161C)
-private val GameBgBottom = Color(0xFF07080B)
-internal val GameLine = Color.White.copy(alpha = 0.08f)
+// Warna panel mode game: hitam pekat dengan aksen putih. Panel digambar dengan software rendering,
+// jadi hanya memakai gradasi dan garis (tanpa blur / shader).
+private val PanelTop = Color(0xF5121316)
+private val PanelBottom = Color(0xFA060607)
+private val Ink = Color.White
+private val InkSoft = Color.White.copy(alpha = 0.60f)
+private val InkFaint = Color.White.copy(alpha = 0.40f)
+private val Glass = Color.White.copy(alpha = 0.055f)
+private val Hairline = Color.White.copy(alpha = 0.09f)
+private val OnWhite = Color(0xFF0B0B0D)
+private val BAR_STEPS = floatArrayOf(0.45f, 0.85f, 0.60f, 1f, 0.40f, 0.75f, 0.95f, 0.55f)
 
 private enum class GameTab(val label: String, val icon: Int) {
     NOW("Lagu", R.drawable.ic_music_note),
@@ -94,8 +114,8 @@ private enum class GameTab(val label: String, val icon: Int) {
 }
 
 /**
- * Panel musik mode game: kecil, gelap, bergaya gaming. Ditampilkan oleh GameOverlayService di atas game.
- * Geser ke kiri di bagian atas panel, ketuk di luar panel, atau tombol silang untuk menutup.
+ * Panel musik mode game: gelap, aksen putih, penanda tab cair di tepi kiri. Ditampilkan oleh GameOverlayService di atas
+ * game. Geser ke kiri di bagian atas panel, ketuk di luar panel, atau tombol silang untuk menutup.
  */
 @Composable
 fun GamePanel(
@@ -135,25 +155,31 @@ private fun PanelBody(
     onFocusable: (Boolean) -> Unit,
 ) {
     var tab by remember { mutableStateOf(GameTab.NOW) }
-    val shape = CutCornerShape(topStart = 18.dp, topEnd = 6.dp, bottomEnd = 18.dp, bottomStart = 6.dp)
+    val shape = RoundedCornerShape(30.dp)
     Column(
         Modifier
             .fillMaxSize()
             // menelan ketukan di dalam panel supaya tidak tembus ke latar yang menutup panel
             .pointerInput(Unit) { detectTapGestures { } }
             .clip(shape)
-            .background(Brush.verticalGradient(listOf(GameBgTop.copy(alpha = 0.97f), GameBgBottom.copy(alpha = 0.98f))))
-            .border(1.dp, Brush.linearGradient(listOf(GameAccent.copy(alpha = 0.75f), Color.White.copy(alpha = 0.06f), GameAccent2.copy(alpha = 0.45f))), shape),
+            .background(Brush.verticalGradient(listOf(PanelTop, PanelBottom)))
+            .border(
+                1.dp,
+                Brush.linearGradient(listOf(Ink.copy(alpha = 0.34f), Ink.copy(alpha = 0.06f), Ink.copy(alpha = 0.05f), Ink.copy(alpha = 0.20f))),
+                shape,
+            ),
     ) {
         Header(onClose)
         Row(Modifier.weight(1f).fillMaxWidth()) {
-            Sidebar(tab) { tab = it }
-            Box(Modifier.weight(1f).fillMaxHeight().padding(end = 10.dp, bottom = 10.dp)) {
-                when (tab) {
-                    GameTab.NOW -> NowTab()
-                    GameTab.LISTS -> ListsTab()
-                    GameTab.FX -> FxTab()
-                    GameTab.SEARCH -> SearchTab(onFocusable)
+            LiquidRail(tab, Modifier.padding(start = 9.dp, bottom = 12.dp).width(60.dp).fillMaxHeight()) { tab = it }
+            Box(Modifier.weight(1f).fillMaxHeight().padding(start = 11.dp, end = 14.dp, bottom = 12.dp)) {
+                Crossfade(targetState = tab, animationSpec = tween(180), label = "gameTab") { current ->
+                    when (current) {
+                        GameTab.NOW -> NowTab()
+                        GameTab.LISTS -> ListsTab()
+                        GameTab.FX -> FxTab()
+                        GameTab.SEARCH -> SearchTab(onFocusable)
+                    }
                 }
             }
         }
@@ -178,50 +204,120 @@ private fun Header(onClose: () -> Unit) {
                     },
                 )
             }
-            .padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 2.dp),
+            .padding(start = 20.dp, end = 12.dp, top = 10.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            "ALTERLIST",
-            style = T.title.copy(fontWeight = FontWeight.Bold, fontStyle = FontStyle.Italic, fontSize = 15.sp, letterSpacing = 2.sp),
-            color = Color.White,
-        )
-        Spacer(Modifier.width(8.dp))
-        Box(
-            Modifier
-                .clip(CutCornerShape(topStart = 5.dp, bottomEnd = 5.dp))
-                .background(Brush.horizontalGradient(listOf(GameAccent, GameAccent2)))
-                .padding(horizontal = 6.dp, vertical = 2.dp),
-        ) { Text("GAME MODE", style = T.tiny.copy(fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp), color = Color.White) }
+        Image(painterResource(R.drawable.mivio_logo), contentDescription = null, modifier = Modifier.width(14.dp).height(16.dp))
+        Spacer(Modifier.width(9.dp))
+        Text("Mivio", style = T.title.copy(fontWeight = FontWeight.Bold, fontSize = 15.sp), color = Ink)
+        Spacer(Modifier.width(10.dp))
+        Box(Modifier.size(4.dp).clip(CircleShape).background(Ink))
+        Spacer(Modifier.width(6.dp))
+        Text("GAME", style = T.tiny.copy(fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp), color = InkFaint)
         Spacer(Modifier.weight(1f))
-        IconBtn(R.drawable.ic_close, onClose, tint = Color.White.copy(alpha = 0.7f), size = 18.dp, box = 36.dp)
+        Box(
+            Modifier.size(30.dp).clip(CircleShape).background(Glass).border(1.dp, Hairline, CircleShape).clickable(onClick = onClose),
+            contentAlignment = Alignment.Center,
+        ) { Ic(R.drawable.ic_close, tint = Ink, size = 14.dp) }
     }
-    Box(Modifier.fillMaxWidth().height(1.dp).background(Brush.horizontalGradient(listOf(GameAccent.copy(alpha = 0.8f), Color.Transparent))))
 }
 
+/**
+ * Rel tab di tepi kiri dengan penanda cair: ujung depan penanda bergerak cepat dan ekornya menyusul, jadi bentuknya
+ * meregang saat pindah tab (rasa yang sama dengan pill navbar). Bisa diketuk atau digeser dengan jari.
+ */
 @Composable
-private fun Sidebar(selected: GameTab, onSelect: (GameTab) -> Unit) {
-    Column(Modifier.width(66.dp).fillMaxHeight().padding(vertical = 4.dp), verticalArrangement = Arrangement.SpaceEvenly) {
-        GameTab.entries.forEach { t ->
-            val on = t == selected
-            Box(
-                Modifier.fillMaxWidth().height(50.dp).clickable { onSelect(t) },
-                contentAlignment = Alignment.Center,
-            ) {
-                if (on) {
-                    Box(
-                        Modifier
-                            .align(Alignment.CenterStart)
-                            .width(3.dp)
-                            .height(30.dp)
-                            .clip(RoundedCornerShape(topEnd = 3.dp, bottomEnd = 3.dp))
-                            .background(Brush.verticalGradient(listOf(GameAccent, GameAccent2))),
-                    )
+private fun LiquidRail(selected: GameTab, modifier: Modifier = Modifier, onSelect: (GameTab) -> Unit) {
+    val tabs = GameTab.entries
+    val latestSelect by rememberUpdatedState(onSelect)
+    var front by remember { mutableFloatStateOf(selected.ordinal.toFloat()) }
+    var tail by remember { mutableFloatStateOf(selected.ordinal.toFloat()) }
+    var pressed by remember { mutableStateOf(false) }
+    val press by animateFloatAsState(if (pressed) 1f else 0f, tween(140), label = "railPress")
+
+    // animasi hanya berjalan sampai penanda diam, supaya tidak membebani game
+    LaunchedEffect(selected) {
+        val target = selected.ordinal.toFloat()
+        while (abs(target - front) > 0.004f || abs(front - tail) > 0.004f) {
+            withFrameNanos { }
+            front += (target - front) * 0.24f
+            tail += (front - tail) * 0.18f
+        }
+        front = target
+        tail = target
+    }
+
+    val shape = RoundedCornerShape(26.dp)
+    Box(
+        modifier
+            .clip(shape)
+            .background(Ink.copy(alpha = 0.035f))
+            .border(1.dp, Ink.copy(alpha = 0.07f), shape)
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    val down = awaitFirstDown()
+                    pressed = true
+                    fun pick(y: Float) = (y / (size.height.toFloat() / tabs.size)).toInt().coerceIn(0, tabs.size - 1)
+                    latestSelect(tabs[pick(down.position.y)])
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                        if (!change.pressed) break
+                        change.consume()
+                        latestSelect(tabs[pick(change.position.y)])
+                    }
+                    pressed = false
                 }
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Ic(t.icon, tint = if (on) GameAccent2 else Color.White.copy(alpha = 0.62f), size = 22.dp)
+            },
+    ) {
+        Canvas(Modifier.fillMaxSize()) {
+            val slot = size.height / tabs.size
+            val grow = press * 2.dp.toPx()
+            val pillHeight = minOf(slot - 8.dp.toPx(), 54.dp.toPx())
+            val stretch = abs(front - tail)
+            val pillWidth = size.width - 10.dp.toPx() - (stretch * 5.dp.toPx()).coerceAtMost(6.dp.toPx()) + grow * 2
+            val top = slot * (minOf(front, tail) + 0.5f) - pillHeight / 2f - grow
+            val bottom = slot * (maxOf(front, tail) + 0.5f) + pillHeight / 2f + grow
+            val left = (size.width - pillWidth) / 2f
+            val origin = Offset(left, top)
+            val pill = Size(pillWidth, bottom - top)
+            val radius = CornerRadius(minOf(pillWidth, pillHeight) * 0.46f)
+            drawRoundRect(
+                Brush.verticalGradient(listOf(Ink.copy(alpha = 0.18f), Ink.copy(alpha = 0.06f)), startY = top, endY = bottom),
+                origin,
+                pill,
+                radius,
+            )
+            // tepi kaca: terang di kiri atas dan kanan bawah, seperti lensa navbar
+            drawRoundRect(
+                Brush.linearGradient(
+                    0f to Ink.copy(alpha = 0.95f),
+                    0.32f to Ink.copy(alpha = 0.18f),
+                    0.68f to Ink.copy(alpha = 0.10f),
+                    1f to Ink.copy(alpha = 0.80f),
+                    start = origin,
+                    end = Offset(left + pillWidth, bottom),
+                ),
+                origin,
+                pill,
+                radius,
+                style = Stroke(1.3.dp.toPx()),
+            )
+            // aksen putih kecil menempel di pinggir rel
+            val middle = (top + bottom) / 2f
+            drawRoundRect(Ink, Offset(0f, middle - 8.dp.toPx()), Size(2.5.dp.toPx(), 16.dp.toPx()), CornerRadius(2.dp.toPx()))
+        }
+        Column(Modifier.fillMaxSize()) {
+            tabs.forEach { t ->
+                val on = t == selected
+                Column(
+                    Modifier.weight(1f).fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Ic(t.icon, tint = if (on) Ink else InkFaint, size = 20.dp)
                     Spacer(Modifier.height(3.dp))
-                    Text(t.label, style = T.tiny.copy(fontSize = 10.sp), color = if (on) Color.White else Color.White.copy(alpha = 0.6f))
+                    Text(t.label, style = T.tiny.copy(fontSize = 9.sp, fontWeight = FontWeight.SemiBold), color = if (on) Ink else InkFaint, maxLines = 1)
                 }
             }
         }
@@ -246,22 +342,26 @@ private fun NowTab() {
     var drag by remember { mutableStateOf<Float?>(null) }
 
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 4.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.SpaceEvenly,
     ) {
         if (song == null) {
-            Text(
-                "Belum ada lagu yang diputar. Pilih dari tab Playlist atau Cari.",
-                style = T.small,
-                color = Color.White.copy(alpha = 0.6f),
-                modifier = Modifier.padding(start = 6.dp),
-            )
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(Modifier.size(56.dp).clip(CircleShape).background(Glass).border(1.dp, Hairline, CircleShape), contentAlignment = Alignment.Center) {
+                    Ic(R.drawable.ic_music_note, tint = InkSoft, size = 24.dp)
+                }
+                Spacer(Modifier.height(8.dp))
+                Text("Belum ada lagu", style = T.body.copy(fontWeight = FontWeight.Bold, fontSize = 14.sp), color = Ink)
+                Text("Pilih dari Playlist atau Cari.", style = T.tiny, color = InkFaint, textAlign = TextAlign.Center)
+            }
         } else {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Artwork(song.thumbnail, Modifier.size(72.dp), CutCornerShape(topStart = 12.dp, bottomEnd = 12.dp), px = 200)
-                Spacer(Modifier.width(12.dp))
+                val cover = RoundedCornerShape(18.dp)
+                Artwork(song.thumbnail, Modifier.size(74.dp).border(1.dp, Ink.copy(alpha = 0.16f), cover), cover, px = 200)
+                Spacer(Modifier.width(13.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(song.title, style = T.body.copy(fontWeight = FontWeight.Bold, fontSize = 15.sp), color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(song.title, style = T.body.copy(fontWeight = FontWeight.Bold, fontSize = 15.sp), color = Ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Spacer(Modifier.height(3.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (song.isSoundCloud) {
                             SoundCloudBadge()
@@ -271,7 +371,7 @@ private fun NowTab() {
                             ExplicitBadge()
                             Spacer(Modifier.width(5.dp))
                         }
-                        Text(song.artist, style = T.small.copy(fontSize = 12.sp), color = Color.White.copy(alpha = 0.65f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(song.artist, style = T.small.copy(fontSize = 12.sp), color = InkSoft, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
@@ -284,43 +384,50 @@ private fun NowTab() {
                         drag?.let { app.player.seekTo((it * st.durationMs).toLong()) }
                         drag = null
                     },
-                    activeColor = GameAccent2,
-                    trackColor = Color.White.copy(alpha = 0.16f),
+                    activeColor = Ink,
+                    trackColor = Ink.copy(alpha = 0.14f),
                     trackHeight = 3.dp,
                     thumbRadius = 5.dp,
                     enabled = st.durationMs > 0L,
                 )
                 Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
-                    Text(formatTime(st.positionMs), style = T.tiny, color = Color.White.copy(alpha = 0.55f))
+                    Text(formatTime(st.positionMs), style = T.tiny, color = InkFaint)
                     Spacer(Modifier.weight(1f))
-                    Text(formatTime(st.durationMs), style = T.tiny, color = Color.White.copy(alpha = 0.55f))
+                    Text(formatTime(st.durationMs), style = T.tiny, color = InkFaint)
                 }
             }
         }
 
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceEvenly) {
-            IconBtn(R.drawable.ic_shuffle, { app.player.toggleShuffle() }, tint = if (st.shuffle) GameAccent2 else Color.White.copy(alpha = 0.7f), size = 22.dp, box = 42.dp)
-            IconBtn(R.drawable.ic_prev, { app.player.previous() }, tint = Color.White, size = 26.dp, box = 44.dp)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+            ModeButton(R.drawable.ic_shuffle, st.shuffle) { app.player.toggleShuffle() }
+            IconBtn(R.drawable.ic_prev, { app.player.previous() }, tint = Ink, size = 26.dp, box = 40.dp)
             Box(
                 Modifier
-                    .size(54.dp)
+                    .size(52.dp)
+                    .border(1.dp, Ink.copy(alpha = 0.30f), CircleShape)
+                    .padding(4.dp)
                     .clip(CircleShape)
-                    .background(Brush.linearGradient(listOf(GameAccent, GameAccent2)))
+                    .background(Ink)
                     .clickable { app.player.togglePlay() },
                 contentAlignment = Alignment.Center,
-            ) { Ic(if (st.isPlaying) R.drawable.ic_pause else R.drawable.ic_play, tint = Color.White, size = 28.dp) }
-            IconBtn(R.drawable.ic_next, { app.player.next() }, tint = Color.White, size = 26.dp, box = 44.dp)
-            IconBtn(
+            ) { Ic(if (st.isPlaying) R.drawable.ic_pause else R.drawable.ic_play, tint = OnWhite, size = 24.dp) }
+            IconBtn(R.drawable.ic_next, { app.player.next() }, tint = Ink, size = 26.dp, box = 40.dp)
+            ModeButton(
                 if (st.repeatMode == Player.REPEAT_MODE_ONE) R.drawable.ic_repeat_one else R.drawable.ic_repeat,
-                { app.player.cycleRepeat() },
-                tint = if (st.repeatMode != Player.REPEAT_MODE_OFF) GameAccent2 else Color.White.copy(alpha = 0.7f),
-                size = 22.dp,
-                box = 42.dp,
-            )
+                st.repeatMode != Player.REPEAT_MODE_OFF,
+            ) { app.player.cycleRepeat() }
         }
 
-        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Ic(R.drawable.ic_speaker, tint = Color.White.copy(alpha = 0.65f), size = 18.dp)
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(50))
+                .background(Glass)
+                .border(1.dp, Hairline, RoundedCornerShape(50))
+                .padding(horizontal = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Ic(R.drawable.ic_speaker, tint = InkSoft, size = 16.dp)
             Spacer(Modifier.width(6.dp))
             Box(Modifier.weight(1f)) {
                 SeekBar(
@@ -330,12 +437,23 @@ private fun NowTab() {
                         audio.setStreamVolume(AudioManager.STREAM_MUSIC, (it * maxVol).roundToInt(), 0)
                     },
                     onValueChangeFinished = {},
-                    activeColor = Color.White,
-                    trackColor = Color.White.copy(alpha = 0.16f),
+                    activeColor = Ink,
+                    trackColor = Ink.copy(alpha = 0.14f),
                     trackHeight = 3.dp,
                     thumbRadius = 5.dp,
                 )
             }
+        }
+    }
+}
+
+/** Tombol acak / ulang: titik putih kecil di bawah ikon menandai aktif. */
+@Composable
+private fun ModeButton(icon: Int, active: Boolean, onClick: () -> Unit) {
+    Box(Modifier.size(34.dp).clip(CircleShape).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
+        Ic(icon, tint = if (active) Ink else InkFaint, size = 20.dp)
+        if (active) {
+            Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 2.dp).size(4.dp).clip(CircleShape).background(Ink))
         }
     }
 }
@@ -362,37 +480,56 @@ private fun ListsTab() {
     val open = lists.firstOrNull { it.id == openId }
 
     if (open == null) {
-        LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             items(lists, key = { it.id }) { l ->
+                val shape = RoundedCornerShape(18.dp)
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .clip(CutCornerShape(topStart = 8.dp, bottomEnd = 8.dp))
-                        .background(Color.White.copy(alpha = 0.05f))
+                        .clip(shape)
+                        .background(Glass)
+                        .border(1.dp, Hairline, shape)
                         .clickable { openId = l.id }
-                        .padding(horizontal = 12.dp, vertical = 11.dp),
+                        .padding(start = 8.dp, end = 10.dp, top = 8.dp, bottom = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(l.name, style = T.body.copy(fontWeight = FontWeight.SemiBold, fontSize = 13.sp), color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                    Text("${l.songs.size}", style = T.tiny, color = Color.White.copy(alpha = 0.55f))
+                    Box(Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(Ink.copy(alpha = 0.08f)), contentAlignment = Alignment.Center) {
+                        val icon =
+                            when (l.id) {
+                                "liked" -> R.drawable.ic_heart_fill
+                                "recent" -> R.drawable.ic_history
+                                "downloads" -> R.drawable.ic_download
+                                else -> R.drawable.ic_queue
+                            }
+                        Ic(icon, tint = Ink, size = 18.dp)
+                    }
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(l.name, style = T.body.copy(fontWeight = FontWeight.SemiBold, fontSize = 13.sp), color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text("${l.songs.size} lagu", style = T.tiny, color = InkFaint)
+                    }
+                    Ic(R.drawable.ic_chevron_right, tint = InkFaint, size = 16.dp)
                 }
             }
         }
     } else {
         Column(Modifier.fillMaxSize()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconBtn(R.drawable.ic_chevron_left, { openId = null }, tint = Color.White, size = 20.dp, box = 36.dp)
-                Text(open.name, style = T.body.copy(fontWeight = FontWeight.Bold, fontSize = 13.sp), color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                IconBtn(R.drawable.ic_chevron_left, { openId = null }, tint = Ink, size = 18.dp, box = 34.dp)
+                Spacer(Modifier.width(4.dp))
+                Text(open.name, style = T.body.copy(fontWeight = FontWeight.Bold, fontSize = 13.sp), color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                 if (open.songs.isNotEmpty()) {
-                    GameChip("Acak", false) { app.player.playSongs(open.songs, 0, shuffle = true) }
+                    GameChip("Acak", true) { app.player.playSongs(open.songs, 0, shuffle = true) }
                 }
             }
+            Spacer(Modifier.height(4.dp))
             if (open.songs.isEmpty()) {
-                Text("Daftar ini masih kosong.", style = T.small, color = Color.White.copy(alpha = 0.6f), modifier = Modifier.padding(8.dp))
+                Text("Daftar ini masih kosong.", style = T.small, color = InkSoft, modifier = Modifier.padding(8.dp))
             } else {
                 LazyColumn(Modifier.fillMaxSize()) {
                     itemsIndexed(open.songs) { index, song ->
-                        MiniSongRow(song, current = player.current?.id == song.id, trailingAdd = false) { app.player.playSongs(open.songs, index) }
+                        val current = player.current?.id == song.id
+                        MiniSongRow(song, current = current, playing = current && player.isPlaying, trailingAdd = false) { app.player.playSongs(open.songs, index) }
                     }
                 }
             }
@@ -401,17 +538,24 @@ private fun ListsTab() {
 }
 
 @Composable
-private fun MiniSongRow(song: Song, current: Boolean, trailingAdd: Boolean, onClick: () -> Unit) {
+private fun MiniSongRow(song: Song, current: Boolean, playing: Boolean, trailingAdd: Boolean, onClick: () -> Unit) {
     val app = AlterApp.instance
     val context = LocalContext.current
+    val shape = RoundedCornerShape(14.dp)
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 4.dp, vertical = 5.dp),
+        Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(if (current) Ink.copy(alpha = 0.09f) else Color.Transparent)
+            .border(1.dp, if (current) Ink.copy(alpha = 0.22f) else Color.Transparent, shape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 6.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Artwork(song.thumbnail, Modifier.size(38.dp), RoundedCornerShape(4.dp), px = 96)
+        Artwork(song.thumbnail, Modifier.size(38.dp), RoundedCornerShape(10.dp), px = 96)
         Spacer(Modifier.width(9.dp))
         Column(Modifier.weight(1f)) {
-            Text(song.title, style = T.body.copy(fontWeight = FontWeight.SemiBold, fontSize = 12.sp), color = if (current) GameAccent2 else Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(song.title, style = T.body.copy(fontWeight = FontWeight.SemiBold, fontSize = 12.sp), color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (song.isSoundCloud) {
                     SoundCloudBadge()
@@ -421,8 +565,12 @@ private fun MiniSongRow(song: Song, current: Boolean, trailingAdd: Boolean, onCl
                     ExplicitBadge()
                     Spacer(Modifier.width(4.dp))
                 }
-                Text(song.artist, style = T.tiny, color = Color.White.copy(alpha = 0.55f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(song.artist, style = T.tiny, color = InkFaint, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
+        }
+        if (current) {
+            Spacer(Modifier.width(6.dp))
+            GameBars(playing)
         }
         if (trailingAdd) {
             IconBtn(
@@ -431,10 +579,34 @@ private fun MiniSongRow(song: Song, current: Boolean, trailingAdd: Boolean, onCl
                     app.player.addToQueue(song)
                     context.toast("Ditambahkan ke antrean")
                 },
-                tint = Color.White.copy(alpha = 0.7f),
+                tint = InkSoft,
                 size = 18.dp,
                 box = 34.dp,
             )
+        }
+    }
+}
+
+/**
+ * Tiga batang putih kecil di lagu yang sedang aktif; diam saat dijeda. Hanya sekitar 8 gambar per detik: jendela overlay
+ * digambar software, jadi animasi 60 fps akan ikut membebani game.
+ */
+@Composable
+private fun GameBars(playing: Boolean) {
+    var step by remember { mutableIntStateOf(0) }
+    LaunchedEffect(playing) {
+        while (playing) {
+            delay(120)
+            step++
+        }
+    }
+    Canvas(Modifier.width(13.dp).height(12.dp)) {
+        val bar = 2.5.dp.toPx()
+        val gap = (size.width - bar * 3) / 2f
+        for (i in 0 until 3) {
+            val level = if (playing) BAR_STEPS[(step + i * 3) % BAR_STEPS.size] else 0.35f
+            val h = size.height * level
+            drawRoundRect(Ink, Offset(i * (bar + gap), size.height - h), Size(bar, h), CornerRadius(bar / 2f))
         }
     }
 }
@@ -524,10 +696,10 @@ private fun SearchTab(onFocusable: (Boolean) -> Unit) {
         Row(
             Modifier
                 .fillMaxWidth()
-                .clip(CutCornerShape(topStart = 8.dp, bottomEnd = 8.dp))
-                .background(Color.White.copy(alpha = 0.07f))
-                .border(1.dp, GameLine, CutCornerShape(topStart = 8.dp, bottomEnd = 8.dp))
-                .padding(start = 10.dp, end = 4.dp),
+                .clip(RoundedCornerShape(50))
+                .background(Ink.copy(alpha = 0.07f))
+                .border(1.dp, Ink.copy(alpha = 0.14f), RoundedCornerShape(50))
+                .padding(start = 14.dp, end = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             // EditText bawaan Android: bisa memakai IME_FLAG_NO_EXTRACT_UI sehingga keyboard landscape tidak menutupi seluruh layar
@@ -536,7 +708,7 @@ private fun SearchTab(onFocusable: (Boolean) -> Unit) {
                 factory = { ctx ->
                     EditText(ctx).apply {
                         hint = "Cari lagu..."
-                        setHintTextColor(0x88FFFFFF.toInt())
+                        setHintTextColor(0x66FFFFFF)
                         setTextColor(android.graphics.Color.WHITE)
                         textSize = 14f
                         background = null
@@ -583,23 +755,27 @@ private fun SearchTab(onFocusable: (Boolean) -> Unit) {
                     }
                 },
             )
-            IconBtn(R.drawable.ic_search, { latestSearch.value() }, tint = GameAccent2, size = 20.dp, box = 38.dp)
+            Box(
+                Modifier.size(32.dp).clip(CircleShape).background(Ink).clickable { latestSearch.value() },
+                contentAlignment = Alignment.Center,
+            ) { Ic(R.drawable.ic_search, tint = OnWhite, size = 16.dp) }
         }
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(8.dp))
         when {
-            busy -> Text("Mencari...", style = T.small, color = Color.White.copy(alpha = 0.6f), modifier = Modifier.padding(8.dp))
-            message != null -> Text(message.orEmpty(), style = T.small, color = Color.White.copy(alpha = 0.6f), modifier = Modifier.padding(8.dp))
+            busy -> Text("Mencari...", style = T.small, color = InkSoft, modifier = Modifier.padding(8.dp))
+            message != null -> Text(message.orEmpty(), style = T.small, color = InkSoft, modifier = Modifier.padding(8.dp))
             results.isEmpty() ->
                 Text(
                     "Ketik judul lagu atau artis lalu tekan cari. Hasil dari YouTube Music dan SoundCloud sesuai sumber yang aktif.",
                     style = T.tiny,
-                    color = Color.White.copy(alpha = 0.5f),
+                    color = InkFaint,
                     modifier = Modifier.padding(8.dp),
                 )
             else ->
                 LazyColumn(Modifier.fillMaxSize()) {
                     items(results, key = { it.id }) { song ->
-                        MiniSongRow(song, current = player.current?.id == song.id, trailingAdd = true) { app.player.playRadio(song) }
+                        val current = player.current?.id == song.id
+                        MiniSongRow(song, current = current, playing = current && player.isPlaying, trailingAdd = true) { app.player.playRadio(song) }
                     }
                 }
         }
@@ -609,33 +785,26 @@ private fun SearchTab(onFocusable: (Boolean) -> Unit) {
 // ------------------------------------------------------------------ komponen kecil
 
 @Composable
-internal fun GameLabel(text: String) {
-    Text(
-        text.uppercase(),
-        style = T.tiny.copy(fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp),
-        color = GameAccent2,
-        modifier = Modifier.padding(top = 6.dp, start = 2.dp),
-    )
+private fun GameLabel(text: String) {
+    Row(Modifier.padding(top = 4.dp, start = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(4.dp).clip(CircleShape).background(Ink))
+        Spacer(Modifier.width(7.dp))
+        Text(text.uppercase(), style = T.tiny.copy(fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp), color = InkSoft)
+    }
 }
 
 @Composable
-internal fun GameChip(label: String, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    val shape = CutCornerShape(topStart = 7.dp, bottomEnd = 7.dp)
+private fun GameChip(label: String, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(14.dp)
     Box(
         modifier
             .clip(shape)
-            .background(
-                if (selected) {
-                    Brush.horizontalGradient(listOf(GameAccent.copy(alpha = 0.85f), GameAccent2.copy(alpha = 0.85f)))
-                } else {
-                    Brush.horizontalGradient(listOf(Color.White.copy(alpha = 0.06f), Color.White.copy(alpha = 0.06f)))
-                },
-            )
-            .border(1.dp, if (selected) Color.Transparent else GameLine, shape)
+            .background(if (selected) Ink else Glass)
+            .border(1.dp, if (selected) Ink else Hairline, shape)
             .clickable(onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = 9.dp),
+            .padding(horizontal = 12.dp, vertical = 9.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(label, style = T.tiny.copy(fontSize = 11.sp, fontWeight = FontWeight.SemiBold), color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(label, style = T.tiny.copy(fontSize = 11.sp, fontWeight = FontWeight.SemiBold), color = if (selected) OnWhite else Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }

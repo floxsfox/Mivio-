@@ -149,28 +149,11 @@ fun HomeScreen(padding: PaddingValues, onEntry: (Entry) -> Unit) {
             bottom = padding.calculateBottomPadding(),
         ),
     ) {
-        // grid cepat 2 kolom ala Spotify
-        itemsIndexed(quick.chunked(2)) { index, pair ->
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).appear(index),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                pair.forEach { q ->
-                    QuickTile(q, Modifier.weight(1f)) {
-                        when (q.kind) {
-                            QuickKind.LIKED -> ui.navigate(Route.Liked)
-                            QuickKind.DOWNLOADS -> ui.navigate(Route.Downloads)
-                            QuickKind.PLAYLIST -> q.playlistId?.let { ui.navigate(Route.LocalPlaylist(it)) }
-                            QuickKind.SONG -> q.song?.let { app.player.playRadio(it) }
-                        }
-                    }
-                }
-                if (pair.size == 1) Spacer(Modifier.weight(1f))
-            }
+        // carousel rekomendasi sesuai genre; saat offline / belum ada, pakai riwayat putar
+        item(key = "hero") {
+            val picks = result?.forYou?.take(10)?.takeIf { it.isNotEmpty() && online } ?: recent.take(10)
+            RecoCarousel(picks, onPlay = { app.player.playSongs(picks, it) }, onEnd = { if (online) reload++ })
         }
-
-        // streak harian dengan api beranimasi (juga tampil saat offline)
-        item(key = "streak") { StreakCard(Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) }
 
         if (!online) {
             // ---------------------------------------------------- OFFLINE: beranda dihentikan
@@ -433,12 +416,8 @@ fun HomeScreen(padding: PaddingValues, onEntry: (Entry) -> Unit) {
                         Text(account.name, style = T.small, color = AlterColors.Sub, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
-                IconBtn(R.drawable.ic_chart, { ui.navigate(Route.Stats) })
-                IconBtn(R.drawable.ic_history, { ui.navigate(Route.Recent) })
-                // profil: foto dan nama dari akun (tamu maupun Google); ketuk untuk membuka rekap story
-                Box(
-                    Modifier.padding(start = 2.dp, end = 6.dp).size(36.dp).clip(CircleShape).clickable { ui.navigate(Route.Story) },
-                ) {
+                // profil: ketuk untuk membuka rekap story
+                Box(Modifier.padding(start = 2.dp, end = 6.dp).size(36.dp).clip(CircleShape).clickable { ui.navigate(Route.Story) }) {
                     ProfileAvatar(account.photo, account.name.ifBlank { "Tamu" }, 36.dp)
                 }
             }

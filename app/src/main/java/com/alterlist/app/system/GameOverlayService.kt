@@ -1,5 +1,6 @@
 package com.alterlist.app.system
 
+import android.animation.ValueAnimator
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -12,10 +13,13 @@ import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.content.res.Configuration
 import android.graphics.Canvas
+import android.graphics.LinearGradient
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.graphics.RectF
+import android.graphics.Shader
 import android.graphics.drawable.Icon
 import android.os.Build
 import android.os.IBinder
@@ -27,6 +31,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
+import android.view.animation.OvershootInterpolator
 import android.widget.FrameLayout
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -67,8 +72,8 @@ import kotlinx.coroutines.launch
 import kotlin.math.abs
 
 /**
- * Mode game: saat game berjalan di depan, tepi kiri layar diberi pemicu kecil (pil putih). Geser pemicu ke kanan
- * (atau ketuk) untuk membuka panel musik di atas game, tanpa membuka aplikasi Alterlist. Panel tidak merebut fokus
+ * Mode game: saat game berjalan di depan, tepi kiri layar diberi pemicu kecil (tonjolan cair bertepi putih). Geser pemicu ke
+ * kanan untuk membuka panel musik di atas game, tanpa membuka aplikasi Alterlist. Panel tidak merebut fokus
  * jendela, jadi game tetap berjalan; fokus hanya diminta sebentar saat mengetik di kolom pencarian.
  *
  * Layanan ini berjalan sebagai foreground service (notifikasi senyap) supaya tidak dimatikan sistem.
@@ -489,12 +494,20 @@ class GameOverlayService : Service() {
     private fun dpf(v: Float): Float = v * resources.displayMetrics.density
 
     /**
-     * Pil putih kecil di tepi kiri. Hanya GESERAN deliberat dari tepi ke arah dalam layar yang membuka panel; ketukan,
+     * Pemicu cair di tepi kiri: tonjolan hitam bertepi putih berisi tiga batang nada. Bentuknya ikut tertarik mengikuti
+     * jari lalu membal kembali. Hanya GESERAN deliberat dari tepi ke arah dalam layar yang membuka panel; ketukan,
      * sentuhan singkat, dan gerakan miring/goyang diabaikan. Aman untuk pemain yang bermain dengan banyak jari dan cepat.
+     * Digambar dengan software rendering, jadi hanya memakai path dan gradasi biasa.
      */
     private inner class TriggerView(context: Context) : View(context) {
-        private val pill = Paint(Paint.ANTI_ALIAS_FLAG)
-        private val glow = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val body = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+        private val bar = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val shape = Path()
+        private val rect = RectF()
+        private var stretch = 0f // tarikan tambahan (px) mengikuti jari
+        private var held = false
+        private var settle: ValueAnimator? = null
         private var downX = 0f
         private var downY = 0f
         private var fired = false
@@ -506,16 +519,54 @@ class GameOverlayService : Service() {
             if (Build.VERSION.SDK_INT >= 29) systemGestureExclusionRects = listOf(Rect(0, 0, right - left, bottom - top))
         }
 
+        override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+            super.onSizeChanged(w, h, oldw, oldh)
+            // garis tepi: bening di kedua ujung, terang di bahu atas dan bawah
+            rim.shader =
+                LinearGradient(
+                    0f,
+                    0f,
+                    0f,
+                    h.toFloat(),
+                    intArrayOf(0x00FFFFFF, 0xFFFFFFFF.toInt(), 0x59FFFFFF, 0xFFFFFFFF.toInt(), 0x00FFFFFF),
+                    floatArrayOf(0.03f, 0.27f, 0.50f, 0.73f, 0.97f),
+                    Shader.TileMode.CLAMP,
+                )
+        }
+
         override fun onDraw(canvas: Canvas) {
             val h = height.toFloat()
-            val pillH = h * 0.60f
-            val top = (h - pillH) / 2f
-            val x = dpf(3f)
-            val w = dpf(5f)
-            glow.color = 0x33FF3B30
-            canvas.drawRoundRect(RectF(x - dpf(2f), top - dpf(3f), x + w + dpf(2f), top + pillH + dpf(3f)), dpf(5f), dpf(5f), glow)
-            pill.color = 0xE6FFFFFF.toInt()
-            canvas.drawRoundRect(RectF(x, top, x + w, top + pillH), w / 2f, w / 2f, pill)
+            val edge = -dpf(1f)
+            val reach = (dpf(13f) + stretch).coerceIn(dpf(10f), width - dpf(2f))
+            shape.reset()
+            shape.moveTo(edge, h * 0.02f)
+            shape.cubicTo(edge, h * 0.20f, reach, h * 0.15f, reach, h * 0.37f)
+            shape.lineTo(reach, h * 0.63f)
+            shape.cubicTo(reach, h * 0.85f, edge, h * 0.80f, edge, h * 0.98f)
+
+            // path sengaja tidak ditutup: isinya tetap penuh, tapi sisi yang menempel di tepi layar tidak ikut digaris
+            body.color = if (held) 0xFA1C1D22.toInt() else 0xEE0C0D10.toInt()
+            canvas.drawPath(shape, body)
+            // pendar tipis lalu garis tegas
+            rim.strokeWidth = dpf(4.5f)
+            rim.alpha = if (held) 72 else 36
+            canvas.drawPath(shape, rim)
+            rim.strokeWidth = dpf(1.3f)
+            rim.alpha = if (held) 255 else 220
+            canvas.drawPath(shape, rim)
+
+            // tiga batang nada putih, memanjang sedikit saat ditarik
+            val barW = dpf(2f)
+            val gap = dpf(1.6f)
+            val left = reach - (barW * 3f + gap * 2f) - dpf(2.2f)
+            val grow = 1f + (stretch / dpf(9f)).coerceIn(0f, 1f) * 0.35f
+            bar.color = 0xF2FFFFFF.toInt()
+            for (i in 0 until 3) {
+                val half = dpf(BAR_DP[i]) * grow / 2f
+                val x = left + i * (barW + gap)
+                rect.set(x, h / 2f - half, x + barW, h / 2f + half)
+                canvas.drawRoundRect(rect, barW / 2f, barW / 2f, bar)
+            }
         }
 
         override fun onTouchEvent(e: MotionEvent): Boolean {
@@ -525,25 +576,65 @@ class GameOverlayService : Service() {
                     downY = e.rawY
                     fired = false
                     cancelled = false
+                    settle?.cancel()
+                    held = true
+                    invalidate()
                 }
                 // jari kedua menyentuh pemicu = bukan geseran yang disengaja
-                MotionEvent.ACTION_POINTER_DOWN -> cancelled = true
+                MotionEvent.ACTION_POINTER_DOWN -> {
+                    cancelled = true
+                    release()
+                }
                 MotionEvent.ACTION_MOVE ->
                     if (!fired && !cancelled) {
                         val dx = e.rawX - downX
                         val dy = abs(e.rawY - downY)
+                        stretch = (dx * 0.45f).coerceIn(0f, dpf(9f))
+                        invalidate()
                         // harus ke arah dalam layar, cukup jauh, dan dominan mendatar
                         if (dx > dpf(SWIPE_MIN_DP) && dx > dy * 1.3f) {
                             fired = true
                             performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                             openPanel()
+                            release()
                         } else if (dy > dpf(SWIPE_MIN_DP) * 1.5f && dy > abs(dx)) {
                             cancelled = true // geseran tegak: bukan untuk membuka panel
+                            release()
                         }
                     }
-                MotionEvent.ACTION_CANCEL -> cancelled = true
+                MotionEvent.ACTION_UP -> release()
+                MotionEvent.ACTION_CANCEL -> {
+                    cancelled = true
+                    release()
+                }
             }
             return true
+        }
+
+        /** Bentuk cair membal kembali ke ukuran diam. */
+        private fun release() {
+            if (!held) return
+            held = false
+            settle?.cancel()
+            settle =
+                ValueAnimator.ofFloat(stretch, 0f).apply {
+                    duration = 340L
+                    interpolator = OvershootInterpolator(2.4f)
+                    addUpdateListener {
+                        stretch = it.animatedValue as Float
+                        invalidate()
+                    }
+                    start()
+                }
+            invalidate()
+        }
+
+        override fun onDetachedFromWindow() {
+            settle?.cancel()
+            settle = null
+            held = false
+            stretch = 0f
+            super.onDetachedFromWindow()
         }
     }
 
@@ -590,9 +681,10 @@ class GameOverlayService : Service() {
         private const val NOTIFICATION_ID = 7301
         private const val POLL_MS = 1200L
         private const val TRIGGER_W_DP = 24
-        private const val TRIGGER_H_DP = 80
+        private const val TRIGGER_H_DP = 100
         private const val SWIPE_MIN_DP = 22f
         private const val NOTIF_H_DP = 110
         private const val BALL_DP = 30f
+        private val BAR_DP = floatArrayOf(9f, 19f, 13f)
     }
 }
