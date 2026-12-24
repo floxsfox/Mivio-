@@ -114,17 +114,20 @@
                 android:value="Pil kontrol musik melayang di sekitar kamera (dynamic bar)" />
         </service>
 
+        <activity
+            android:name="com.mivio.poster.PosterActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:theme="@android:style/Theme.Material.NoActionBar" />
         <service
-            android:name=".poster.PosterWallpaperService"
+            android:name="com.mivio.poster.PosterWallpaper"
             android:exported="true"
-            android:label="Poster 3D Mivio"
+            android:label="Poster Playlist Mivio"
             android:permission="android.permission.BIND_WALLPAPER">
             <intent-filter>
                 <action android:name="android.service.wallpaper.WallpaperService" />
             </intent-filter>
-            <meta-data
-                android:name="android.service.wallpaper"
-                android:resource="@xml/poster_wallpaper" />
+            <meta-data android:name="android.service.wallpaper" android:resource="@xml/wallpaper" />
         </service>
 
         <receiver

@@ -1,5 +1,7 @@
 package com.alterlist.app.ui
 
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -83,6 +85,8 @@ fun DetailScreen(route: Route, padding: PaddingValues, onBack: () -> Unit, onEnt
     }
     var attempt by remember { mutableIntStateOf(0) }
     var renameOpen by remember { mutableStateOf(false) }
+    val posterScope = rememberCoroutineScope()
+    var posterBusy by remember { mutableStateOf(false) }
     var deleteOpen by remember { mutableStateOf(false) }
 
     LaunchedEffect(route, attempt) {
@@ -275,6 +279,17 @@ fun DetailScreen(route: Route, padding: PaddingValues, onBack: () -> Unit, onEnt
                         if (model.kind == DetailKind.LOCAL) {
                             IconBtn(R.drawable.ic_edit, { renameOpen = true }, tint = AlterColors.Sub)
                             IconBtn(R.drawable.ic_trash, { deleteOpen = true }, tint = AlterColors.Sub)
+                        }
+                        if (songs.isNotEmpty()) {
+                            IconBtn(R.drawable.ic_playlist_poster, {
+                                if (!posterBusy) {
+                                    posterBusy = true
+                                    context.toast("Menyiapkan poster...")
+                                    posterScope.launch {
+                                        try { openPlaylistPoster(context, songs) } finally { posterBusy = false }
+                                    }
+                                }
+                            }, tint = AlterColors.Sub, size = 26.dp)
                         }
                     }
                     else -> Unit

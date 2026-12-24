@@ -52,7 +52,6 @@ class UiController {
     var outputOpen by mutableStateOf(false)
     var infoSong by mutableStateOf<Song?>(null)
     var queueSaveOpen by mutableStateOf(false)
-    var posterOpen by mutableStateOf(false)
 
     /** Seberapa jauh tab Kamu masuk layar penuh (0..1); navbar dan mini player turun sebesar ini. */
     var youImmersion by mutableFloatStateOf(0f)

@@ -125,10 +125,6 @@ fun SongMenuSheet(song: Song, playlistId: String?, onDismiss: () -> Unit) {
                 onDismiss()
                 context.startActivity(android.content.Intent(context, com.alterlist.app.system.AmbientActivity::class.java))
             }
-            MenuItem(R.drawable.ic_album, "Poster 3D") {
-                onDismiss()
-                ui.posterOpen = true
-            }
         }
         MenuItem(R.drawable.ic_plus, "Tambah ke playlist") {
             ui.addToPlaylistSong = song

@@ -75,7 +75,6 @@ private enum class Section(val title: String, @DrawableRes val icon: Int) {
     AUDIO("Audio", R.drawable.ic_sliders),
     GAME("Mode game", R.drawable.ic_gamepad),
     DYNAMIC("Dynamic bar", R.drawable.ic_music_note),
-    POSTER("Poster 3D playlist", R.drawable.ic_album),
     IMPORT("Impor playlist", R.drawable.ic_plus),
     LYRICS("Lirik", R.drawable.ic_music_note),
     LOCAL("Musik di perangkat", R.drawable.ic_phone),
@@ -106,7 +105,6 @@ fun SettingsScreen(padding: PaddingValues, onBack: () -> Unit, onLogin: () -> Un
     var scIdOpen by remember { mutableStateOf(false) }
     var scBaseOpen by remember { mutableStateOf(false) }
     var gamePickerOpen by remember { mutableStateOf(false) }
-    val posterUi = LocalUi.current
     var overlayOk by remember { mutableStateOf(GameDetector.hasOverlayPermission(context)) }
     var usageOk by remember { mutableStateOf(GameDetector.hasUsageAccess(context)) }
     // Layar izin dibuka lewat launcher supaya status diperbarui begitu pengguna kembali ke Mivio
@@ -485,19 +483,6 @@ fun SettingsScreen(padding: PaddingValues, onBack: () -> Unit, onLogin: () -> Un
                             color = AlterColors.Sub,
                             modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
                         )
-                    }
-                }
-                Section.POSTER -> {
-                    item {
-                        Text(
-                            "Buat poster dari sampul playlist yang berputar 3D di sekeliling fotomu (subjek dipisah dari latar). Simpan sebagai gambar, atau pasang jadi wallpaper hidup yang bergerak mengikuti giroskop.",
-                            style = T.small,
-                            color = AlterColors.Sub,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                        )
-                    }
-                    item {
-                        SettingRow("Buat poster 3D", onClick = { posterUi.posterOpen = true }) { Ic(R.drawable.ic_chevron_right, tint = AlterColors.Sub) }
                     }
                 }
                 Section.IMPORT -> {

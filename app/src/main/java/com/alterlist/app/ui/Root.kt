@@ -390,7 +390,6 @@ private fun MainShell(ui: UiController) {
     if (ui.sleepOpen) SleepTimerSheet { ui.sleepOpen = false }
     if (ui.fxOpen) EffectsSheet { ui.fxOpen = false }
     if (ui.outputOpen) OutputSheet { ui.outputOpen = false }
-    if (ui.posterOpen) PosterScreen { ui.posterOpen = false }
     ui.infoSong?.let { song -> SongInfoSheet(song) { ui.infoSong = null } }
     if (ui.queueSaveOpen) {
         TextInputDialog(
