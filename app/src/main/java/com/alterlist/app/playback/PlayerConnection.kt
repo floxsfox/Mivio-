@@ -252,6 +252,7 @@ class PlayerConnection(
     private fun restoreQueue(c: MediaController) {
         if (c.mediaItemCount > 0) return
         val q = queueStore.load() ?: return
+        if (q.songs.any { it.id == com.alterlist.app.data.PRANK_ID }) return
         c.setMediaItems(q.songs.map { toMediaItem(it) }, q.index.coerceIn(0, q.songs.lastIndex), q.positionMs)
         c.shuffleModeEnabled = q.shuffle
         c.repeatMode = q.repeatMode

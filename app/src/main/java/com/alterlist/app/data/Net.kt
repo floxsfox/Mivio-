@@ -22,7 +22,8 @@ object Net {
 
     suspend fun getText(url: String, headers: Map<String, String> = emptyMap()): String? =
         withContext(Dispatchers.IO) {
-            val c = open(url, headers)
+            // alamat yang bukan http (mis. android.resource://) tidak boleh membuat aplikasi mati
+            val c = runCatching { open(url, headers) }.getOrNull() ?: return@withContext null
             try {
                 if (c.responseCode !in 200..299) null else c.inputStream.bufferedReader().use { it.readText() }
             } catch (e: IOException) {
@@ -34,7 +35,8 @@ object Net {
 
     suspend fun getBytes(url: String, headers: Map<String, String> = emptyMap(), maxBytes: Int = 8 * 1024 * 1024): ByteArray? =
         withContext(Dispatchers.IO) {
-            val c = open(url, headers)
+            // alamat yang bukan http (mis. android.resource://) tidak boleh membuat aplikasi mati
+            val c = runCatching { open(url, headers) }.getOrNull() ?: return@withContext null
             try {
                 if (c.responseCode !in 200..299) {
                     null
