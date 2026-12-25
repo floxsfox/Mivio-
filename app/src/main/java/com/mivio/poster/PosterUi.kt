@@ -21,17 +21,20 @@ class PosterIcon(private val kind: String, private val color: Int, private val s
         fun box(l: Float, t: Float, r: Float, b: Float, k: Float = 2f) = c.drawRoundRect(RectF(l, t, r, b), k, k, p)
         fun fill() { p.style = Paint.Style.FILL }
         when (kind) {
+            "save" -> { line(12f, 3f, 12f, 15f); line(7f, 10f, 12f, 15f, 17f, 10f); line(5f, 20f, 19f, 20f) }
+            "check" -> line(5f, 12f, 10f, 17f, 19f, 7f)
+            "plus" -> { line(12f, 5f, 12f, 19f); line(5f, 12f, 19f, 12f) }
             "back" -> line(15f, 4f, 7f, 12f, 15f, 20f)
             "reset" -> { c.drawArc(RectF(4f, 4f, 20f, 20f), -60f, 300f, false, p); line(4f, 4f, 5f, 9f, 10f, 8f) }
             "share" -> { line(12f, 15f, 12f, 3f); line(8f, 7f, 12f, 3f, 16f, 7f); line(8f, 11f, 5f, 11f, 5f, 21f, 19f, 21f, 19f, 11f, 16f, 11f) }
             "shuffle" -> { line(3f, 7f, 7f, 7f, 16f, 17f, 21f, 17f); line(3f, 17f, 7f, 17f, 16f, 7f, 21f, 7f); line(18f, 4f, 21f, 7f, 18f, 10f); line(18f, 14f, 21f, 17f, 18f, 20f) }
             "pause" -> { fill(); box(6f, 5f, 10f, 19f, 1f); box(14f, 5f, 18f, 19f, 1f) }
             "play" -> { fill(); line(7f, 4f, 20f, 12f, 7f, 20f, 7f, 4f) }
-            "ratio" -> box(7f, 3f, 17f, 21f)
+            "ratio", "Kanvas" -> box(7f, 3f, 17f, 21f)
             "Latar" -> { box(3f, 4f, 21f, 20f, 3f); c.drawCircle(9f, 10f, 1.8f, p); line(5f, 19f, 14f, 12f, 21f, 17f) }
             "Susun" -> { box(3f, 3f, 10f, 10f); box(14f, 3f, 21f, 10f); box(3f, 14f, 10f, 21f); box(14f, 14f, 21f, 21f) }
             "Kaca" -> { line(12f, 3f, 21f, 8f, 12f, 13f, 3f, 8f, 12f, 3f); line(3f, 12f, 12f, 17f, 21f, 12f); line(3f, 16f, 12f, 21f, 21f, 16f) }
-            "Cahaya" -> { c.drawCircle(12f, 12f, 4f, p); for (i in 0 until 8) { val a = i * 0.7854f; line(12f + cos(a) * 7.5f, 12f + sin(a) * 7.5f, 12f + cos(a) * 9.5f, 12f + sin(a) * 9.5f) } }
+            "Cahaya", "Efek" -> { c.drawCircle(12f, 12f, 4f, p); for (i in 0 until 8) { val a = i * 0.7854f; line(12f + cos(a) * 7.5f, 12f + sin(a) * 7.5f, 12f + cos(a) * 9.5f, 12f + sin(a) * 9.5f) } }
             "Film" -> { c.drawCircle(12f, 12f, 9f, p); fill(); c.drawArc(RectF(3f, 3f, 21f, 21f), -90f, 180f, true, p) }
             "Teks" -> { line(5f, 7f, 5f, 4f, 19f, 4f, 19f, 7f); line(12f, 4f, 12f, 20f); line(9f, 20f, 15f, 20f) }
             "Stiker" -> line(14f, 21f, 4f, 21f, 4f, 3f, 20f, 3f, 20f, 15f, 14f, 21f, 14f, 15f, 20f, 15f)

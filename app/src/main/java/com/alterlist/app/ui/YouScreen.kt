@@ -148,6 +148,7 @@ fun YouScreen(padding: PaddingValues) {
     val account by app.account.state.collectAsState()
     val lib by app.library.data.collectAsState()
     var editing by remember { mutableStateOf(false) }
+    var gaming by remember { mutableStateOf(false) }
     val name = account.name.ifBlank { "Tamu" }
     val plays = remember(lib.stats) { lib.stats.values.sumOf { it.count } }
     val topArtist =
@@ -287,6 +288,7 @@ fun YouScreen(padding: PaddingValues) {
                     androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         StreakCard(Modifier.padding(horizontal = 20.dp))
                         OpenStatsCard(Modifier.padding(horizontal = 20.dp))
+                        ActionTile("Tebak lagu", R.drawable.ic_music_note, Modifier.padding(horizontal = 20.dp).fillMaxWidth()) { gaming = true }
                         ActionTile("Editor poster", R.drawable.ic_sparkle, Modifier.padding(horizontal = 20.dp).fillMaxWidth()) {
                             scope.launch { openPlaylistPoster(ctx, (saved.recent + saved.liked).distinctBy { it.id }.take(12)) }
                         }
@@ -314,6 +316,11 @@ fun YouScreen(padding: PaddingValues) {
                 }
                 if (topArtist != null) item { StatTile("Artis paling sering kamu putar", topArtist, Modifier.padding(horizontal = 20.dp).fillMaxWidth()) }
             }
+        }
+    }
+    if (gaming) {
+        Dialog(onDismissRequest = { gaming = false }, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+            GuessGame { gaming = false }
         }
     }
     if (editing) {

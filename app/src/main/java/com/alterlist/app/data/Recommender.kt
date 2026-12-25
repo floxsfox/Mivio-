@@ -176,12 +176,14 @@ class Recommender(context: Context, private val yt: YtMusic) {
             // 3) skor kandidat
             val seedIds = profile.seeds.map { it.id }.toHashSet()
             val cands = LinkedHashMap<String, Cand>()
+            val hits = HashMap<String, Int>()
             for (src in sources) {
                 src.songs.forEachIndexed { pos, s ->
                     if (!s.isYoutube || s.id in seedIds) return@forEachIndexed
                     val c = cands.getOrPut(s.id) { Cand(s) }
                     val part = src.weight / (1.0 + 0.06 * pos)
                     c.score += part
+                    hits[s.id] = (hits[s.id] ?: 0) + 1
                     if (part > c.bestPart) {
                         c.bestPart = part
                         c.reason = src.reason
@@ -194,13 +196,15 @@ class Recommender(context: Context, private val yt: YtMusic) {
                 val a = primaryArtist(c.song.artist)
                 c.score += 0.5 * (profile.artistWeight(a) / maxArtistW)
                 c.score += 0.3 * GenreTags.infer(c.song).sumOf { profile.tagWeight(it) / maxTagW }.coerceAtMost(1.5)
+                // lagu yang disarankan beberapa sumber sekaligus lebih mungkin cocok
+                c.score += 0.35 * ((hits[c.song.id] ?: 1) - 1).coerceAtMost(3)
                 if (c.song.id in recent) c.score -= 10.0
                 if (c.song.id in liked) c.score -= 1.2
                 c.score += rnd.nextDouble() * 0.12 // sedikit acak supaya tiap penyegaran terasa segar
             }
             val ranked = cands.values.filter { it.score > 0.0 }.sortedByDescending { it.score }
 
-            val forYou = allocate(sources, cands, recent, seedIds, ranked.map { it.song }, 40)
+            val forYou = spread(allocate(sources, cands, recent, seedIds, ranked.map { it.song }, 40))
             val reasons = HashMap<String, String>()
             for (c in ranked) if (c.reason.isNotBlank()) reasons[c.song.id] = c.reason
 
@@ -353,6 +357,18 @@ class Recommender(context: Context, private val yt: YtMusic) {
     }
 
     /** Ambil lagu berurutan tetapi maksimal [perArtist] lagu per artis supaya daftar beragam. */
+    /** Buang versi ganda dari lagu yang sama, lalu beri jarak agar satu artis tidak muncul beruntun. */
+    private fun spread(songs: List<Song>): List<Song> {
+        fun artist(s: Song) = primaryArtist(s.artist).lowercase(Locale.ROOT)
+        val left = songs.distinctBy { it.title.lowercase(Locale.ROOT).substringBefore(" (").substringBefore(" [").trim() + "|" + artist(it) }.toMutableList()
+        val out = ArrayList<Song>(left.size)
+        while (left.isNotEmpty()) {
+            val last = out.takeLast(2).map { artist(it) }
+            out.add(left.removeAt(left.indexOfFirst { artist(it) !in last }.coerceAtLeast(0)))
+        }
+        return out
+    }
+
     private fun diversify(songs: List<Song>, perArtist: Int, limit: Int): List<Song> {
         val count = HashMap<String, Int>()
         val out = ArrayList<Song>()

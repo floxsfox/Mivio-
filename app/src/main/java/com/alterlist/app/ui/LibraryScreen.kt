@@ -90,7 +90,6 @@ fun LibraryScreen(padding: PaddingValues, onEntry: (Entry) -> Unit) {
             ) {
                 AlterChip("Playlist", tab == 0, { tab = 0 })
                 AlterChip("Artis", tab == 1, { tab = 1 })
-                AlterChip("Unduhan", tab == 2, { tab = 2 })
             }
             Spacer(Modifier.height(6.dp))
         }
@@ -106,7 +105,7 @@ fun LibraryScreen(padding: PaddingValues, onEntry: (Entry) -> Unit) {
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             QuickTile("Di perangkat", "Musik di penyimpanan", R.drawable.ic_phone, Modifier.weight(1f)) { ui.navigate(Route.Local) }
-                            QuickTile("Impor playlist", "Dari Spotify, YouTube", R.drawable.ic_download, Modifier.weight(1f)) { ui.importOpen = true }
+                            QuickTile("Unduhan", "${lib.downloads.size} lagu", R.drawable.ic_download, Modifier.weight(1f)) { ui.navigate(Route.Downloads) }
                         }
                     }
                 }
@@ -119,6 +118,13 @@ fun LibraryScreen(padding: PaddingValues, onEntry: (Entry) -> Unit) {
                 }
                 items(lib.playlists) { p ->
                     PlaylistRow(p.name, p.songs.size, p.songs.take(4).map { it.thumbnail }) { ui.navigate(Route.LocalPlaylist(p.id)) }
+                }
+                item {
+                    LibraryTile("Impor playlist", "Dari Spotify, YouTube", null, RoundedCornerShape(10.dp), { ui.importOpen = true }, size = 60.dp) {
+                        Box(Modifier.fillMaxSize().background(Color(0xFF141416)), contentAlignment = Alignment.Center) {
+                            Ic(R.drawable.ic_plus, tint = Color.White, size = 26.dp)
+                        }
+                    }
                 }
                 if (account.mode == AccountMode.GOOGLE) {
                     item { SectionTitle("Dari YouTube Music") }
@@ -137,7 +143,7 @@ fun LibraryScreen(padding: PaddingValues, onEntry: (Entry) -> Unit) {
                     }
                 }
             }
-            1 -> {
+            else -> {
                 if (lib.artists.isEmpty() && suggestedArtists.isEmpty()) {
                     item { EmptyText("Belum ada artis") }
                 }
@@ -157,24 +163,6 @@ fun LibraryScreen(padding: PaddingValues, onEntry: (Entry) -> Unit) {
                                 else app.player.playRadio(a.topSong)
                             },
                         )
-                    }
-                }
-            }
-            else -> {
-                if (lib.downloads.isEmpty()) {
-                    item { EmptyText("Belum ada unduhan") }
-                } else {
-                    item {
-                        Text(
-                            "${lib.downloads.size} lagu • ${formatBytes(lib.downloads.sumOf { it.bytes })}",
-                            style = T.small,
-                            color = AlterColors.Sub,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-                        )
-                    }
-                    val songs = lib.downloads.map { it.song }
-                    itemsIndexed(songs) { i, s ->
-                        SongRow(s, onClick = { app.player.playSongs(songs, i) }, isCurrent = player.current?.id == s.id)
                     }
                 }
             }
@@ -246,6 +234,7 @@ fun LibraryTile(
     thumbnail: String?,
     shape: Shape,
     onClick: () -> Unit,
+    size: androidx.compose.ui.unit.Dp = 56.dp,
     leading: (@Composable () -> Unit)? = null,
 ) {
     Row(
@@ -253,9 +242,9 @@ fun LibraryTile(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (leading != null) {
-            Box(Modifier.size(56.dp).clip(shape)) { leading() }
+            Box(Modifier.size(size).clip(shape)) { leading() }
         } else {
-            Artwork(thumbnail, Modifier.size(56.dp), shape)
+            Artwork(thumbnail, Modifier.size(size), shape)
         }
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {

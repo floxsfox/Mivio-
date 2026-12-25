@@ -51,7 +51,7 @@ val LocalSplashDone = compositionLocalOf { true }
  * lalu teks transparan "by Riyan Saputra" menyusul di bawah. Setelah selesai layar memudar dan [onDone] dipanggil.
  */
 @Composable
-fun LaunchSplash(onDone: () -> Unit) {
+fun LaunchSplash(toCorner: Boolean, onDone: () -> Unit) {
     val logoScale = remember { Animatable(0.5f) }
     val logoAlpha = remember { Animatable(0f) }
     val wave = remember { Animatable(0f) }
@@ -84,7 +84,12 @@ fun LaunchSplash(onDone: () -> Unit) {
         delay(500)
         // logo terbang ke pojok kiri atas sambil latar memudar, lalu mendarat di header Beranda
         coroutineScope {
-            launch { fly.animateTo(1f, tween(700, easing = FastOutSlowInEasing)) }
+            // belum masuk akun: tidak ada header Beranda, jadi logo cukup memudar biasa
+            if (toCorner) {
+                launch { fly.animateTo(1f, tween(700, easing = FastOutSlowInEasing)) }
+            } else {
+                launch { logoAlpha.animateTo(0f, tween(560)) }
+            }
             launch { fade.animateTo(0f, tween(560)) }
             launch { credit.animateTo(0f, tween(240)) }
         }

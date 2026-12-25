@@ -111,7 +111,7 @@ fun AlterRoot() {
                 MainShell(ui)
             }
         }
-        if (!splashDone) LaunchSplash { splashDone = true }
+        if (!splashDone) LaunchSplash(toCorner = account.mode != AccountMode.UNSET) { splashDone = true }
     }
 }
 

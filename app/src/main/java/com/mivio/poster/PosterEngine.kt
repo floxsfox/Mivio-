@@ -28,6 +28,7 @@ class PosterEngine(private val ctx: Context) {
     var tiltX = 0f; var tiltY = 0f
     var backdrop = 0; var glass = 1f; var light = 0f; var lightColor = 0; var vignette = 0f
     var caption = ""; var captionSize = 64f; var captionY = .9f; var brand = true; var layout = -1
+    var captionX = 540f; var captionColor = -1; var captionFont = 0; var outline = false; var shadow = true
     var paused = false; private var frozen = 0f
     fun clock(t: Float): Float { if (!paused) frozen = t; return frozen }
     fun arrange(l: Int) {
@@ -99,9 +100,10 @@ class PosterEngine(private val ctx: Context) {
         }
         fun time(s: Int) = "%d:%02d".format(s / 60, s % 60)
         val d = max(1, n.song.seconds); val now = (sec + 40 + n.slot * 17) % d
-        text("〜 ${PosterConfig.BRAND.uppercase()}", 32f, 329f, 13f, 0xFF8D919C.toInt(), true)
+        text(PosterConfig.BRAND.uppercase(), 32f, 329f, 13f, 0xFF8D919C.toInt(), true)
         text(n.song.title, 32f, 358f, 25f, Color.WHITE, true); text(n.song.artist, 32f, 381f, 16f, 0xFFA9ADB8.toInt())
-        text("♡", 308f, 350f, 30f, Color.WHITE, right = true)
+        q.style = Paint.Style.STROKE; q.strokeWidth = 2.5f; q.color = Color.WHITE
+        c.drawPath(Path().apply { moveTo(296f, 352f); cubicTo(274f, 338f, 286f, 322f, 296f, 334f); cubicTo(306f, 322f, 318f, 338f, 296f, 352f) }, q); q.style = Paint.Style.FILL
         fun bar(x: Float, y: Float, w: Float, v: Float) { round(x, y, w, 6f, 3f, 0x2EFFFFFF); round(x, y, w * v, 6f, 3f, Color.WHITE) }
         bar(32f, 397f, 276f, now.toFloat() / d); c.drawCircle(32 + 276f * now / d, 400f, 8f, q)
         text(time(now), 32f, 424f, 12f, 0xFF8D919C.toInt()); text("-" + time(d - now), 308f, 424f, 12f, 0xFF8D919C.toInt(), right = true)
@@ -216,8 +218,17 @@ class PosterEngine(private val ctx: Context) {
         }
         p.color = Color.WHITE; p.typeface = Typeface.DEFAULT_BOLD
         if (caption.isNotEmpty()) {
-            p.textSize = captionSize; p.textAlign = Paint.Align.CENTER
-            c.drawText(caption, 540f, 120f + captionY * 1620f, p); p.textAlign = Paint.Align.LEFT
+            val family = listOf("sans-serif-black", "serif", "monospace", "sans-serif-condensed")[captionFont]
+            p.textSize = captionSize; p.textAlign = Paint.Align.CENTER; p.typeface = Typeface.create(family, Typeface.BOLD)
+            val y = 120f + captionY * 1620f
+            if (shadow) p.setShadowLayer(14f, 0f, 8f, 0xCC000000.toInt())
+            if (outline) {
+                p.style = Paint.Style.STROKE; p.strokeWidth = captionSize * .14f; p.strokeJoin = Paint.Join.ROUND
+                p.color = if (captionColor == Color.BLACK) Color.WHITE else Color.BLACK
+                c.drawText(caption, captionX, y, p); p.clearShadowLayer(); p.style = Paint.Style.FILL
+            }
+            p.color = captionColor; c.drawText(caption, captionX, y, p); p.clearShadowLayer()
+            p.textAlign = Paint.Align.LEFT; p.color = Color.WHITE; p.typeface = Typeface.DEFAULT_BOLD
         }
         if (brand) {
             c.drawBitmap(icon, null, RectF(400f, 1800f, 470f, 1870f), p)
@@ -237,6 +248,7 @@ class PosterEngine(private val ctx: Context) {
             .put("anim", anim).put("speed", speed).put("shine", shine).put("gyro", gyro).put("custom", blurred != null)
             .put("bd", backdrop).put("gl", glass).put("li", light).put("lc", lightColor).put("vg", vignette)
             .put("cap", caption).put("cs", captionSize).put("cy", captionY).put("br", brand)
+            .put("cx", captionX).put("cc", captionColor).put("cf", captionFont).put("ol", outline).put("sh", shadow)
         File(ctx.filesDir, "poster.json").writeText(o.toString())
     }
     fun load(): Boolean = runCatching {
@@ -249,6 +261,7 @@ class PosterEngine(private val ctx: Context) {
         backdrop = o.optInt("bd"); glass = o.optDouble("gl", 1.0).toFloat(); light = o.optDouble("li", 0.0).toFloat()
         lightColor = o.optInt("lc"); vignette = o.optDouble("vg", 0.0).toFloat(); caption = o.optString("cap")
         captionSize = o.optDouble("cs", 64.0).toFloat(); captionY = o.optDouble("cy", .9).toFloat(); brand = o.optBoolean("br", true)
+        captionX = o.optDouble("cx", 540.0).toFloat(); captionColor = o.optInt("cc", -1); captionFont = o.optInt("cf"); outline = o.optBoolean("ol"); shadow = o.optBoolean("sh", true)
         panels.clear(); val a = o.getJSONArray("p")
         for (i in 0 until a.length()) a.getJSONObject(i).let { j ->
             fun f(k: String) = j.getDouble(k).toFloat()
