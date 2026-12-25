@@ -164,6 +164,22 @@ class PlayerConnection(
             }
         }
 
+    private var melvoSong: Song? = null
+    private var melvoDurationMs = 0L
+
+    /** Lewat sebelum 30 detik = tidak suka; didengar lama = suka; di antaranya tidak dipakai belajar. */
+    private fun teachMelvo() {
+        val song = melvoSong ?: return
+        if (song.id == com.alterlist.app.data.PRANK_ID || library.data.value.privateSession || trackedMs < 2_000L) return
+        val enjoyed =
+            when {
+                trackedMs >= 90_000L || (melvoDurationMs > 0 && trackedMs >= melvoDurationMs * 6 / 10) -> true
+                trackedMs < 30_000L -> false
+                else -> return
+            }
+        com.alterlist.app.AlterApp.instance.recommender.melvo.learn(song, enjoyed)
+    }
+
     init {
         scope.launch {
             var tick = 0
@@ -174,12 +190,16 @@ class PlayerConnection(
                 if (tick % 38 == 0 && c.isPlaying) persistQueue()
                 val currentId = c.currentMediaItem?.mediaId
                 if (currentId != trackedId) {
+                    teachMelvo()
+                    melvoSong = c.currentMediaItem?.toSong()
+                    melvoDurationMs = 0L
                     trackedId = currentId
                     trackedMs = 0L
                     trackedCounted = false
                 }
                 if (c.isPlaying) {
                     trackedMs += 400L
+                    melvoDurationMs = c.duration.takeIf { d -> d != C.TIME_UNSET } ?: 0L
                     if (!trackedCounted && trackedMs >= COUNT_AFTER_MS) {
                         trackedCounted = true
                         c.currentMediaItem?.let { library.recordPlay(it.toSong()) }

@@ -65,6 +65,7 @@ class Recommender(context: Context, private val yt: YtMusic) {
             encodeDefaults = true
         }
     private val mutex = Mutex()
+    val melvo = Melvo(context)
 
     private val _state = MutableStateFlow(RecoState(result = load()))
     val state: StateFlow<RecoState> = _state.asStateFlow()
@@ -86,6 +87,7 @@ class Recommender(context: Context, private val yt: YtMusic) {
 
     fun clear() {
         file.delete()
+        melvo.reset()
         _state.value = RecoState()
     }
 
@@ -198,6 +200,7 @@ class Recommender(context: Context, private val yt: YtMusic) {
                 c.score += 0.3 * GenreTags.infer(c.song).sumOf { profile.tagWeight(it) / maxTagW }.coerceAtMost(1.5)
                 // lagu yang disarankan beberapa sumber sekaligus lebih mungkin cocok
                 c.score += 0.35 * ((hits[c.song.id] ?: 1) - 1).coerceAtMost(3)
+                c.score += 1.2 * melvo.boost(c.song)
                 if (c.song.id in recent) c.score -= 10.0
                 if (c.song.id in liked) c.score -= 1.2
                 c.score += rnd.nextDouble() * 0.12 // sedikit acak supaya tiap penyegaran terasa segar

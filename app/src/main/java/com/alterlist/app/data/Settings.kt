@@ -120,7 +120,7 @@ class AppSettings(context: Context) {
             dynamicBarCamera = prefs.getString("dynamicBarCamera", "auto").orEmpty().ifBlank { "auto" },
             uiStyle = UiStyle.from(prefs.getString("uiStyle", UiStyle.MIVIO.key)).key,
             debugNoteVisual = prefs.getBoolean("debugNoteVisual", false),
-            debugNpStyle = prefs.getInt("debugNpStyle", 0).coerceIn(0, 4),
+            debugNpStyle = prefs.getInt("debugNpStyle", 0).coerceIn(0, 5),
             // kunci lama dipertahankan supaya pilihan pengguna tidak hilang
             lockLyrics = prefs.getBoolean("debugLockLyrics", false),
             lockStyle = prefs.getInt("lockStyle", 0).coerceIn(0, 1),
@@ -232,7 +232,7 @@ class AppSettings(context: Context) {
     }
 
     fun setDebugNpStyle(style: Int) {
-        val v = style.coerceIn(0, 4)
+        val v = style.coerceIn(0, 5)
         prefs.edit().putInt("debugNpStyle", v).apply()
         _state.update { it.copy(debugNpStyle = v) }
     }

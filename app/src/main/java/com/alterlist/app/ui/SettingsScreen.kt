@@ -901,6 +901,7 @@ private val NP_STYLES =
         "Vinyl" to "Sampul menjadi label piringan hitam yang berputar saat lagu jalan, dengan lengan jarum. Terinspirasi desain player vinyl di Dribbble/Behance dan usulan di komunitas Spotify.",
         "Kaca" to "Sampul diburamkan jadi latar dan sampul asli dibingkai panel kaca. Terinspirasi Apple Music dan konsep Spotify bergaya kaca.",
         "Poster" to "Gaya Poster dari Mochy: sampul bulat besar dari pojok kiri atas, lirik besar di bawahnya, judul di baris bawah. Tanpa lirik, visualizer mengelilingi sampul.",
+        "Imersif" to "Sampul penuh yang melebur ke warna lagu, lirik mini di bawah artis, dan kartu lagu berikutnya.",
     )
 
 /** Kartu pilihan gaya Now Playing dengan gambaran kecil tata letaknya. */

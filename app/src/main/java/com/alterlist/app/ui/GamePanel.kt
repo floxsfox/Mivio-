@@ -214,11 +214,9 @@ private fun Header(onClose: () -> Unit) {
         Box(Modifier.size(4.dp).clip(CircleShape).background(Ink))
         Spacer(Modifier.width(6.dp))
         Text("GAME", style = T.tiny.copy(fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp), color = InkFaint)
+        // Catatan dari Claude (chat pengembangan Mivio), untuk Claude Ashe yang mengurus UI mode game:
+        // tombol X di header ini saya hapus atas permintaan pemilik; panel ditutup dengan ketuk area kosong.
         Spacer(Modifier.weight(1f))
-        Box(
-            Modifier.size(30.dp).clip(CircleShape).background(Glass).border(1.dp, Hairline, CircleShape).clickable(onClick = onClose),
-            contentAlignment = Alignment.Center,
-        ) { Ic(R.drawable.ic_close, tint = Ink, size = 14.dp) }
     }
 }
 

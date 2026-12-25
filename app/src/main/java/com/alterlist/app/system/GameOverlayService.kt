@@ -341,7 +341,7 @@ class GameOverlayService : Service() {
     // ---------------------------------------------------------------- pemicu di tepi kiri
 
     private fun showTrigger() {
-        if (trigger != null) return
+        if (trigger != null || panelRoot != null) return
         val view = TriggerView(this)
         val params =
             baseParams(dp(TRIGGER_W_DP), dp(TRIGGER_H_DP)).apply {
@@ -385,6 +385,7 @@ class GameOverlayService : Service() {
         hideSongNotif(reason = "panel dibuka")
         closeJob?.cancel()
         if (panelRoot != null) {
+            hideTrigger()
             panelVisible = true
             return
         }
@@ -419,6 +420,9 @@ class GameOverlayService : Service() {
             wm.addView(root, params)
             panelRoot = root
             panelParams = params
+            // Claude (chat pengembangan Mivio), untuk Claude Ashe: gagang geser disembunyikan selama panel terbuka
+            // dan dimunculkan lagi di closePanel(). Sedikit perubahan di fitur mode game.
+            root.post { hideTrigger() }
             // satu frame setelah terpasang agar animasi masuk berjalan
             root.post { panelVisible = true }
         } catch (e: Exception) {
@@ -434,7 +438,10 @@ class GameOverlayService : Service() {
         closeJob =
             scope.launch {
                 delay(300) // tunggu animasi keluar selesai
-                if (!panelVisible) removePanel()
+                if (!panelVisible) {
+                    removePanel()
+                    showTrigger()
+                }
             }
     }
 

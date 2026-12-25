@@ -107,6 +107,11 @@ fun NowPlayingScreen(state: PlayerUiState, onClose: () -> Unit) {
 
     BackHandler(enabled = panel != Panel.NONE) { panel = Panel.NONE }
 
+    if (npStyle == 5 && song != null && panel == Panel.NONE) {
+        ImmersiveNowPlaying(state, song, onClose, onLyrics = { panel = Panel.LYRICS }, onQueue = { panel = Panel.QUEUE })
+        return
+    }
+
     val dominant by rememberDominantColor(song?.thumbnail, Color(0xFF3A1214))
     val brush =
         Brush.verticalGradient(
