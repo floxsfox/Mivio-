@@ -66,7 +66,29 @@ private val Green = Color(0xFF1F9D55)
 private val Wrong = Color(0xFFD64545)
 private val Tile = Color(0xFF17171A)
 
-private enum class Level(val label: String, val count: Int) { EASY("Mudah", 15), MEDIUM("Sedang", 20), HARD("Sulit", 25) }
+private enum class Level(val label: String, val count: Int, val clip: Int, val extra: Int) {
+    EASY("Mudah", 15, 10, 10), MEDIUM("Sedang", 20, 10, 10), HARD("Sulit", 25, 4, 5)
+}
+
+/** Mode sulit: lagu acak dari YouTube Music, di luar yang pernah diputar. */
+private suspend fun randomPool(need: Int): List<Song> {
+    val app = AlterApp.instance
+    val known = app.library.data.value.stats.values.map { it.song.title.lowercase() }.toSet()
+    val out = mutableListOf<Song>()
+    val queries = listOf("hits 2000an indonesia", "indie indonesia", "pop hits", "k-pop hits", "rock classics", "dangdut populer",
+        "lagu viral", "anime opening", "edm hits", "90s ballads", "r&b hits", "lagu galau", "city pop", "punk rock")
+    for (q in queries.shuffled().take(8)) {
+        try {
+            out += app.yt.searchPage(q, SearchFilter.SONG).entries.mapNotNull { it.toSong() }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            break
+        }
+        if (out.size >= need * 3) break
+    }
+    return out.distinctBy { it.title.trim().lowercase() }.filter { it.title.lowercase() !in known }.shuffled()
+}
 
 private class Question(val song: Song, val options: List<String>)
 
@@ -78,7 +100,7 @@ private fun question(song: Song, pool: List<Song>) =
     Question(song, (pool.filter { it.id != song.id }.shuffled().take(3).map { it.answerText() } + song.answerText()).shuffled())
 
 /** Lagu dari koleksi pengguna; bila kurang, ditambah dari pencarian YouTube Music. */
-private suspend fun songPool(need: Int): List<Song> {
+internal suspend fun songPool(need: Int): List<Song> {
     val app = AlterApp.instance
     val lib = app.library.data.value
     val pool =
@@ -99,7 +121,10 @@ private suspend fun songPool(need: Int): List<Song> {
 }
 
 /** Sumber audio cuplikan. Pemutar terpisah, jadi antrean dan notifikasi tidak membocorkan judul. */
-private suspend fun snippetSource(context: Context, song: Song): MediaSource {
+internal fun musicAudio() =
+    AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build()
+
+internal suspend fun snippetSource(context: Context, song: Song): MediaSource {
     val app = AlterApp.instance
     var factory: DataSource.Factory =
         DefaultDataSource.Factory(context, DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true))
@@ -152,7 +177,7 @@ fun GuessGame(onClose: () -> Unit) {
 
     LaunchedEffect(level) {
         val lv = level ?: return@LaunchedEffect
-        val songs = songPool(lv.count)
+        val songs = if (lv == Level.HARD) randomPool(lv.count) else songPool(lv.count)
         if (songs.size < 4) {
             message = "Butuh minimal 4 lagu. Cek internet atau putar beberapa lagu dulu."
         } else {
@@ -174,7 +199,7 @@ fun GuessGame(onClose: () -> Unit) {
         when {
             level == null -> {
                 Text("Pilih tingkat kesulitan", style = T.body, color = AlterColors.Sub)
-                Level.entries.forEach { lv -> GameButton("${lv.label} • ${lv.count} lagu") { level = lv } }
+                Level.entries.forEach { lv -> GameButton("${lv.label} • ${lv.count} lagu • ${lv.clip} detik") { level = lv } }
             }
             message != null -> Text(message.orEmpty(), style = T.body, color = Color.White)
             questions.isEmpty() -> Text("Mengacak lagu…", style = T.body, color = Color.White)
@@ -184,6 +209,8 @@ fun GuessGame(onClose: () -> Unit) {
                     QuestionView(
                         player = player,
                         q = current,
+                        first = level?.clip ?: 10,
+                        extra = level?.extra ?: 10,
                         onReplace = {
                             val next = pool.getOrNull(used)
                             used++
@@ -227,9 +254,9 @@ fun GuessGame(onClose: () -> Unit) {
 }
 
 @Composable
-private fun QuestionView(player: ExoPlayer, q: Question, onReplace: () -> Unit, onDone: (String?) -> Unit) {
+private fun QuestionView(player: ExoPlayer, q: Question, first: Int, extra: Int, onReplace: () -> Unit, onDone: (String?) -> Unit) {
     val context = LocalContext.current
-    var clip by remember { mutableIntStateOf(10) }
+    var clip by remember { mutableIntStateOf(first) }
     var left by remember { mutableFloatStateOf(ANSWER_SECONDS) }
     var picked by remember { mutableStateOf<String?>(null) }
     var done by remember { mutableStateOf(false) }
@@ -302,9 +329,9 @@ private fun QuestionView(player: ExoPlayer, q: Question, onReplace: () -> Unit, 
     Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(Tile)) {
         Box(Modifier.fillMaxWidth((left / ANSWER_SECONDS).coerceIn(0f, 1f)).height(6.dp).background(AlterColors.Red))
     }
-    if (clip == 10 && !done) {
-        GameButton("+10 detik lagi") {
-            clip = 20
+    if (clip == first && !done) {
+        GameButton("+$extra detik lagi") {
+            clip = first + extra
             sounding = true
             player.play()
         }
@@ -327,7 +354,7 @@ private fun QuestionView(player: ExoPlayer, q: Question, onReplace: () -> Unit, 
 }
 
 @Composable
-private fun GameButton(text: String, color: Color = Tile, onClick: () -> Unit) {
+internal fun GameButton(text: String, color: Color = Tile, onClick: () -> Unit) {
     Text(
         text,
         style = T.title,

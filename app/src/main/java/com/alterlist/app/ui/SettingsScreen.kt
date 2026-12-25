@@ -83,6 +83,7 @@ private enum class Section(val title: String, @DrawableRes val icon: Int) {
     DATA("Data", R.drawable.ic_history),
     DEBUG("Fitur debug", R.drawable.ic_equalizer),
     LOG("Log dan galat", R.drawable.ic_queue),
+    SELECT("Select feature", R.drawable.ic_sparkle),
     ABOUT("Tentang", R.drawable.ic_info),
 }
 
@@ -243,6 +244,7 @@ fun SettingsScreen(padding: PaddingValues, onBack: () -> Unit, onLogin: () -> Un
                 listOf(Section.VISUALY, Section.DYNAMIC, Section.GAME),
                 listOf(Section.SOURCES, Section.IMPORT, Section.LOCAL, Section.RECO),
                 listOf(Section.DOWNLOADS, Section.DATA, Section.DEBUG),
+                listOf(Section.SELECT),
             )
             if ("Performa".contains(query.trim(), ignoreCase = true)) {
                 item(key = "perf") { Group { GroupRow(R.drawable.ic_equalizer, "Performa: " + Perf.names[Perf.level]) { perfOpen = true } } }
@@ -292,6 +294,10 @@ fun SettingsScreen(padding: PaddingValues, onBack: () -> Unit, onLogin: () -> Un
                             NowPlayingStyleCard(i, p.first, p.second, selected = st.debugNpStyle == i) { app.settings.setDebugNpStyle(i) }
                         }
                     }
+                }
+                Section.SELECT -> {
+                    item { SettingRow("Mini game") { AlterSwitch(st.miniGames) { app.settings.setMiniGames(it) } } }
+                    item { SettingRow("Data aplikasi", onClick = { startPrank(); ui.openPlayer() }) {} }
                 }
                 Section.PLAYBACK -> {
                     item { SettingRow("Putar otomatis") { AlterSwitch(lib.autoplay) { app.library.setAutoplay(it) } } }

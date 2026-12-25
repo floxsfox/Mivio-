@@ -288,7 +288,7 @@ fun YouScreen(padding: PaddingValues) {
                     androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         StreakCard(Modifier.padding(horizontal = 20.dp))
                         OpenStatsCard(Modifier.padding(horizontal = 20.dp))
-                        ActionTile("Tebak lagu", R.drawable.ic_music_note, Modifier.padding(horizontal = 20.dp).fillMaxWidth()) { gaming = true }
+                        ActionTile("Mini game", R.drawable.ic_music_note, Modifier.padding(horizontal = 20.dp).fillMaxWidth()) { gaming = true }
                         ActionTile("Editor poster", R.drawable.ic_sparkle, Modifier.padding(horizontal = 20.dp).fillMaxWidth()) {
                             scope.launch { openPlaylistPoster(ctx, (saved.recent + saved.liked).distinctBy { it.id }.take(12)) }
                         }
@@ -320,7 +320,7 @@ fun YouScreen(padding: PaddingValues) {
     }
     if (gaming) {
         Dialog(onDismissRequest = { gaming = false }, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-            GuessGame { gaming = false }
+            MiniGames { gaming = false }
         }
     }
     if (editing) {

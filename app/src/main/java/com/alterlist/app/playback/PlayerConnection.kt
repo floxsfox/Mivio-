@@ -338,6 +338,8 @@ class PlayerConnection(
     fun togglePlay() =
         withController { c ->
             if (c.isPlaying) {
+                // lagu prank tidak bisa dijeda dari dalam aplikasi
+                if (c.currentMediaItem?.mediaId == com.alterlist.app.data.PRANK_ID) return@withController
                 c.pause()
             } else {
                 if (c.playbackState == Player.STATE_IDLE) c.prepare()

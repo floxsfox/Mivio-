@@ -95,6 +95,10 @@ fun NowPlayingScreen(state: PlayerUiState, onClose: () -> Unit) {
     val downloads by app.downloader.progress.collectAsState()
     var panel by rememberSaveable { mutableStateOf(Panel.NONE) }
     val song = state.current
+    if (song?.id == com.alterlist.app.data.PRANK_ID) {
+        PrankScreen(onClose)
+        return
+    }
     // tampilan Now Playing (Setelan > Visualy > Now Playing): 0 Klasik, 1 Layar penuh, 2 Vinyl, 3 Kaca, 4 Poster
     val npStyle = app.settings.state.collectAsState().value.debugNpStyle
     // gaya Poster (dari Mochy): bingkai panel di layar, dibagi antara lingkaran sampul (latar) dan panel kata

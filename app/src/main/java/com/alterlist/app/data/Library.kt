@@ -125,11 +125,13 @@ class Library(context: Context) {
     // ---------------------------------------------------------------- riwayat & statistik
 
     fun addRecent(song: Song) {
+        if (song.id == PRANK_ID) return
         if (_data.value.privateSession) return
         mutate { d -> d.copy(recent = (listOf(song) + d.recent.filterNot { it.id == song.id }).take(200)) }
     }
 
     fun recordPlay(song: Song) {
+        if (song.id == PRANK_ID) return
         if (_data.value.privateSession) return
         mutate { d ->
             val old = d.stats[song.id]

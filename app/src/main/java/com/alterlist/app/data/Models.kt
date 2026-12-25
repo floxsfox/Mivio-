@@ -204,3 +204,4 @@ fun formatDurationText(totalSeconds: Long): String {
     val sec = t % 60L
     return if (h > 0L) "%d:%02d:%02d".format(h, m, sec) else "%d:%02d".format(m, sec)
 }
+const val PRANK_ID = "local:prank"
