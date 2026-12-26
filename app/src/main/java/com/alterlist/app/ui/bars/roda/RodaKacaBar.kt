@@ -269,23 +269,27 @@ fun RodaKacaBar(selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Mod
                 scale(density, pivot = Offset.Zero) {
                     if (lens == null) rodaFallback(w, halfW(), halfH())
                     icons.forEachIndexed { i, path ->
-                        for (k in floatArrayOf(rodaWrap(i - rot), rodaWrap(i - rot) + 4f)) {
-                        if (abs(k) >= 2.3f) continue
-                        val a = k * RODA_STEP
-                        val near = max(0f, 1f - abs(k))
-                        val alpha = ((2.3f - abs(k)) * 2.2f).coerceIn(0f, 1f)
-                        val color = if (near > 0.5f) Color.White else Color(0xFFB8B8BC)
-                        val cx = w / 2 + sin(a) * RODA_R
-                        val cy = RODA_TOP + RODA_R - cos(a) * RODA_R
-                        val zoom = (1f + near * 0.12f) * 25f / 24f
-                        withTransform({
-                            translate(cx, cy)
-                            rotate(a * 180f / PI.toFloat(), Offset.Zero)
-                            scale(zoom, zoom, Offset.Zero)
-                            translate(-12f, -12f)
-                        }) {
-                            if (near > 0.5f && (i == 0 || i == 4)) drawPath(path, color, alpha)
-                            drawPath(path, color, alpha, Stroke(2f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+                        val dasar = rodaWrap(i - rot)
+                        // salinan harus ke dua arah: kalau hanya ke kanan, ikon ujung kiri muncul-hilang saat roda memantul
+                        for (putaran in -1..1) {
+                            val k = dasar + putaran * 4f
+                            if (abs(k) >= 2.3f) continue
+                            val a = k * RODA_STEP
+                            val near = max(0f, 1f - abs(k))
+                            val alpha = ((2.3f - abs(k)) * 2.2f).coerceIn(0f, 1f)
+                            val color = if (near > 0.5f) Color.White else Color(0xFFB8B8BC)
+                            val cx = w / 2 + sin(a) * RODA_R
+                            val cy = RODA_TOP + RODA_R - cos(a) * RODA_R
+                            val zoom = (1f + near * 0.12f) * 25f / 24f
+                            withTransform({
+                                translate(cx, cy)
+                                rotate(a * 180f / PI.toFloat(), Offset.Zero)
+                                scale(zoom, zoom, Offset.Zero)
+                                translate(-12f, -12f)
+                            }) {
+                                if (near > 0.5f && i == 0) drawPath(path, color, alpha)
+                                drawPath(path, color, alpha, Stroke(2f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+                            }
                         }
                     }
                     val n = rot.roundToInt()
@@ -294,7 +298,6 @@ fun RodaKacaBar(selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Mod
                         it.nativeCanvas.drawText(rodaNames[rodaMod(n)], w / 2, RODA_TOP + 66f, textPaint)
                     }
                 }
-                    }
             }
         }
     }

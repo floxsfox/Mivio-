@@ -20,6 +20,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -35,6 +38,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -53,6 +57,7 @@ import androidx.compose.ui.unit.sp
 import com.alterlist.app.system.AppLog
 import com.alterlist.app.AlterApp
 import com.alterlist.app.R
+import com.alterlist.app.mochy.LocalGlassState
 import com.alterlist.app.mochy.SearchColors
 import com.alterlist.app.data.AccountMode
 import com.alterlist.app.data.Backup
@@ -303,7 +308,15 @@ fun SettingsScreen(padding: PaddingValues, onBack: () -> Unit, onLogin: () -> Un
                                     Text(style.first + if (st.barTab == i) "  •  Dipakai" else "", style = T.title, color = Color.White)
                                     Text(if (supported) style.second else "Butuh Android 13 atau lebih baru.", style = T.small, color = AlterColors.Sub)
                                 }
-                                if (i != 0) BarPreview(i, preview, { preview = it }, items)
+                                if (i != 0) {
+                                    // Halaman ini ikut direkam kaca latar (glassRoot). Bar "Cari terpisah" punya kaca sendiri,
+                                    // jadi di pratinjau ia tidak boleh membaca rekaman itu: menggambar dirinya sendiri = crash.
+                                    CompositionLocalProvider(LocalGlassState provides null) {
+                                        Box(Modifier.consumeWindowInsets(WindowInsets.navigationBars)) {
+                                            BarPreview(i, preview, { preview = it }, items)
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
