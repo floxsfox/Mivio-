@@ -168,7 +168,9 @@ fun GelembungKacaBar(selected: Int, onSelect: (Int) -> Unit, modifier: Modifier 
         val down by rememberUpdatedState(dragX != null)
 
         // gerakan sama seperti versi HTML, disesuaikan dengan refresh rate layar
-        LaunchedEffect(target, dragX != null, w) {
+        LaunchedEffect(w) {
+            snapshotFlow { down || abs(to - x) > 0.05f }.collect { moving ->
+            if (!moving) return@collect
             var last = withFrameNanos { it }
             do {
                 val now = withFrameNanos { it }
@@ -184,6 +186,7 @@ fun GelembungKacaBar(selected: Int, onSelect: (Int) -> Unit, modifier: Modifier 
             x = to
             tail = to
             p = 0f
+            }
         }
 
         fun ballX() = (x + tail) / 2f

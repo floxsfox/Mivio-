@@ -34,7 +34,7 @@ float cap(float2 q, float2 c, float2 h) {
 }
 float blob(float2 q) {
   float s = min(abs(a - b), 40.0);
-  return cap(q, float2(a, 80.0), float2(36.0 + p*5.0 + s*0.6, 42.0 + p*3.0 - s*0.18));
+  return cap(q, float2(a, 80.0), float2(31.0 + p*4.0 + s*0.6, 36.0 + p*3.0 - s*0.18));
 }
 float4 scene(float2 q) {
   float d = cap(q, float2(W*0.5, 80.0), float2(W*0.5 - 6.0, 32.0));
@@ -56,8 +56,8 @@ half4 main(float2 frag) {
     float h = max(dot(n, normalize(float2(0.7,0.7))), 0.0);
     float g = max(dot(n, normalize(float2(-0.7,-0.7))), 0.0);
     float st = min(abs(a - b), 40.0);
-    float hx = 36.0 + p*5.0 + st*0.6;
-    float hy = 42.0 + p*3.0 - st*0.18;
+    float hx = 31.0 + p*4.0 + st*0.6;
+    float hy = 36.0 + p*3.0 - st*0.18;
     float w = hx - hy + sqrt(max(hy*hy - 1024.0, 1.0));
     float x = q.x - a;
     float y = q.y - 80.0;

@@ -45,15 +45,12 @@ val BAR_STYLES =
 /** Sorot, Palung, Cairan putih, dan Lensa memakai shader yang baru ada di Android 13. */
 fun barSupported(style: Int) = style !in 2..5 || Build.VERSION.SDK_INT >= 33
 
-private const val SCALE = 0.82f
-
-/** Mengecilkan bar secara seragam (termasuk shader) dan membuang ruang kosong atas bawahnya. */
+/** Ukuran asli tiap bar (tidak diskala): lebar dibatasi agar ikon tidak berjauhan, ruang kosong atas dipangkas. */
 @Composable
-private fun Compact(top: Int, bottom: Int, content: @Composable () -> Unit) {
-    val density = LocalDensity.current
-    CompositionLocalProvider(LocalDensity provides Density(density.density * SCALE, density.fontScale)) {
+private fun Frame(top: Int, bottom: Int, width: Int, content: @Composable () -> Unit) {
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
         Box(
-            Modifier.clipToBounds().layout { measurable, constraints ->
+            Modifier.widthIn(max = width.dp).clipToBounds().layout { measurable, constraints ->
                 val p = measurable.measure(constraints)
                 val cut = top.dp.roundToPx()
                 layout(p.width, (p.height - cut - bottom.dp.roundToPx()).coerceAtLeast(0)) { p.place(0, -cut) }
@@ -68,13 +65,13 @@ fun BarPreview(style: Int, selected: Int, onSelect: (Int) -> Unit, items: List<N
     if (!barSupported(style)) return
     when (style) {
         1 -> SplitBar(items, selected, onSelect)
-        2 -> if (Build.VERSION.SDK_INT >= 33) Compact(28, 10) { SorotBar(selected, onSelect) }
-        3 -> if (Build.VERSION.SDK_INT >= 33) Compact(28, 10) { PalungBar(selected, onSelect) }
-        4 -> if (Build.VERSION.SDK_INT >= 33) Compact(28, 10) { CairanPutihBar(selected, onSelect) }
-        5 -> if (Build.VERSION.SDK_INT >= 33) Compact(28, 10) { LensaBar(selected, onSelect) }
-        6 -> Compact(6, 6) { BubbleNavBar(selected, onSelect) }
-        7 -> Compact(10, 2) { GelembungKacaBar(selected, onSelect) }
-        8 -> Compact(10, 24) { RodaKacaBar(selected, onSelect) }
+        2 -> if (Build.VERSION.SDK_INT >= 33) Frame(34, 8, 304) { SorotBar(selected, onSelect) }
+        3 -> if (Build.VERSION.SDK_INT >= 33) Frame(14, 8, 304) { PalungBar(selected, onSelect) }
+        4 -> if (Build.VERSION.SDK_INT >= 33) Frame(34, 8, 304) { CairanPutihBar(selected, onSelect) }
+        5 -> if (Build.VERSION.SDK_INT >= 33) Frame(34, 8, 304) { LensaBar(selected, onSelect) }
+        6 -> Frame(8, 8, 360) { BubbleNavBar(selected, onSelect) }
+        7 -> Frame(4, 2, 332) { GelembungKacaBar(selected, onSelect) }
+        8 -> Frame(12, 22, 332) { RodaKacaBar(selected, onSelect) }
     }
 }
 
@@ -90,29 +87,18 @@ fun CustomNav(style: Int, items: List<NavSpec>, selected: Int, onSelect: (Int) -
 
 @Composable
 private fun SplitBar(items: List<NavSpec>, selected: Int, onSelect: (Int) -> Unit) {
-    val glass = Color(0xF2141416)
-    val edge = Color.White.copy(alpha = 0.10f)
-    Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Row(Modifier.width(224.dp).height(56.dp).clip(CircleShape).background(glass).border(1.dp, edge, CircleShape).padding(4.dp)) {
-            listOf(0, 2, 3).forEach { i ->
-                val on = selected == i
-                val fill by animateColorAsState(if (on) Color.White.copy(alpha = 0.14f) else Color.Transparent, label = "tab")
-                val tint = if (on) Color.White else Color.White.copy(alpha = 0.6f)
-                Column(
-                    Modifier.weight(1f).fillMaxHeight().clip(CircleShape).background(fill).clickable { onSelect(i) },
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
-                ) {
-                    Ic(if (on) items[i].iconActive else items[i].icon, tint = tint, size = 20.dp)
-                    Text(items[i].label, style = T.small.copy(fontSize = 11.sp), color = tint, maxLines = 1)
-                }
-            }
-        }
-        Spacer(Modifier.weight(1f))
+    val short = listOf(0, 2, 3)
+    val three = remember { short.map { items[it] } }
+    Row(Modifier.fillMaxWidth().padding(end = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        // bar bawaan Mivio (lengkap dengan indikator cairnya), hanya berisi tiga tab
+        Box(Modifier.weight(1f)) { MivioNav(three, short.indexOf(selected), { onSelect(short[it]) }) }
         Box(
-            Modifier.size(56.dp).clip(CircleShape).background(if (selected == 1) Color.White else glass)
-                .border(1.dp, edge, CircleShape).clickable { onSelect(1) },
+            Modifier.offset(x = (-14).dp).navigationBarsPadding().size(64.dp).clip(CircleShape)
+                .background(Color(0xF21A1A1C))
+                .background(if (selected == 1) Color.White.copy(alpha = 0.16f) else Color.Transparent)
+                .border(1.dp, Color.White.copy(alpha = if (selected == 1) 0.55f else 0.14f), CircleShape)
+                .clickable { onSelect(1) },
             contentAlignment = Alignment.Center,
-        ) { Ic(R.drawable.ic_search, tint = if (selected == 1) Color.Black else Color.White, size = 23.dp) }
+        ) { Ic(R.drawable.ic_search, tint = Color.White, size = 26.dp) }
     }
 }

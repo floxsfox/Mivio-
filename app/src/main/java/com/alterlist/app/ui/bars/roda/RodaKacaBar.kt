@@ -50,7 +50,7 @@ private val rodaPaths = listOf(
 )
 
 private fun rodaMod(i: Int) = ((i % 4) + 4) % 4
-private fun rodaWrap(d: Float) = ((d + 1.5f) % 4f + 4f) % 4f - 1.5f
+private fun rodaWrap(d: Float) = ((d + 2f) % 4f + 4f) % 4f - 2f
 
 private const val RODA_SHADER = """
 uniform shader icons;
@@ -269,10 +269,11 @@ fun RodaKacaBar(selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Mod
                 scale(density, pivot = Offset.Zero) {
                     if (lens == null) rodaFallback(w, halfW(), halfH())
                     icons.forEachIndexed { i, path ->
-                        val k = rodaWrap(i - rot)
+                        for (k in floatArrayOf(rodaWrap(i - rot), rodaWrap(i - rot) + 4f)) {
+                        if (abs(k) >= 2.3f) continue
                         val a = k * RODA_STEP
                         val near = max(0f, 1f - abs(k))
-                        val alpha = (minOf(k + 1.5f, 2.5f - k) * 2.2f).coerceIn(0f, 1f)
+                        val alpha = ((2.3f - abs(k)) * 2.2f).coerceIn(0f, 1f)
                         val color = if (near > 0.5f) Color.White else Color(0xFFB8B8BC)
                         val cx = w / 2 + sin(a) * RODA_R
                         val cy = RODA_TOP + RODA_R - cos(a) * RODA_R
@@ -293,6 +294,7 @@ fun RodaKacaBar(selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Mod
                         it.nativeCanvas.drawText(rodaNames[rodaMod(n)], w / 2, RODA_TOP + 66f, textPaint)
                     }
                 }
+                    }
             }
         }
     }
