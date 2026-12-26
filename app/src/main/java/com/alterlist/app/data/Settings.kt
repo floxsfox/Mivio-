@@ -17,6 +17,7 @@ data class AppSettingsState(
     /** Tampilkan notifikasi singkat saat speaker / earphone Bluetooth tersambung. */
     val outputToast: Boolean = true,
     val miniGames: Boolean = false,
+    val barTab: Int = 0,
     /** Kode bahasa terjemahan lirik ("" = mati). */
     val translateLang: String = "",
     /** Geser waktu lirik (ms), negatif = lebih cepat. */
@@ -105,6 +106,7 @@ class AppSettings(context: Context) {
             localMinSeconds = prefs.getInt("localMinSeconds", 20).coerceIn(0, 300),
             outputToast = prefs.getBoolean("outputToast", true),
             miniGames = prefs.getBoolean("miniGames", false),
+            barTab = prefs.getInt("barTab", 0).coerceIn(0, 8),
             translateLang = prefs.getString("translateLang", "").orEmpty(),
             lyricOffsetMs = prefs.getInt("lyricOffsetMs", 0).coerceIn(-10_000, 10_000),
             autoDownloadLiked = prefs.getBoolean("autoDownloadLiked", false),
@@ -148,6 +150,11 @@ class AppSettings(context: Context) {
         val v = sec.coerceIn(0, 300)
         prefs.edit().putInt("localMinSeconds", v).apply()
         _state.update { it.copy(localMinSeconds = v) }
+    }
+
+    fun setBarTab(style: Int) {
+        prefs.edit().putInt("barTab", style).apply()
+        _state.update { it.copy(barTab = style) }
     }
 
     fun setMiniGames(on: Boolean) {

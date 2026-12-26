@@ -113,8 +113,9 @@ fun HomeScreen(padding: PaddingValues, onEntry: (Entry) -> Unit) {
             }
     }
     // Rekomendasi "Untuk Kamu" dari selera di HP (+ cookie akun bila login).
-    LaunchedEffect(account.mode, reload, online, lib.tastePicks, useYoutube) {
-        if (!online || !useYoutube) return@LaunchedEffect
+    val tabActive = LocalTabActive.current
+    LaunchedEffect(account.mode, reload, online, lib.tastePicks, useYoutube, tabActive) {
+        if (!tabActive || !online || !useYoutube) return@LaunchedEffect
         app.recommender.refresh(app.library.snapshot(), force = reload > 0)
     }
 

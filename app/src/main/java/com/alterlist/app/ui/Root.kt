@@ -285,10 +285,11 @@ private fun MainShell(ui: UiController) {
                 )
             Box(Modifier.fillMaxSize().nestedScroll(gravity.connection)) {
             Box(Modifier.fillMaxSize().backdropSource(backdrop).glassRoot(glassState)) {
-                Crossfade(targetState = tab, modifier = Modifier.graphicsLayer {
+                // Kamu tidak disimpan: punya lapisan OpenGL, tombol kembali, dan mode imersif sendiri
+                KeepAliveTabs(tab, keep = { it != Tab.YOU }, modifier = Modifier.graphicsLayer {
                     translationX = -0.25f * size.width * push
                     alpha = 1f - 0.5f * push
-                }, animationSpec = tween(220), label = "tabs") { current ->
+                }) { current ->
                     when (current) {
                         Tab.HOME -> HomeScreen(padding, onEntry)
                         Tab.SEARCH -> SearchScreen(padding, onEntry)

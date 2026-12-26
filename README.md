@@ -1,32 +1,53 @@
-# Alterlist
+<div align="center">
 
-Pemutar musik Android (Kotlin + Jetpack Compose + Media3) untuk YouTube Music.
+<img src="docs/banner.png" alt="Mivio" width="100%">
 
-Dibuat oleh **eliojioDev**. API: **InnerTubeX** (YouTube Music) dan **NewPipeExtractor** (SoundCloud, tidak resmi).
+**Pemutar musik Android untuk YouTube Music**, dibuat dengan Kotlin, Jetpack Compose, dan Media3.
+
+<img alt="Android 10-17" src="https://img.shields.io/badge/Android-10--17-3DDC84?style=for-the-badge&logo=android&logoColor=white">
+<img alt="Kotlin" src="https://img.shields.io/badge/Kotlin-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white">
+<img alt="Jetpack Compose" src="https://img.shields.io/badge/Jetpack_Compose-4285F4?style=for-the-badge&logo=jetpackcompose&logoColor=white">
+<a href="LICENSE"><img alt="Lisensi GPL-3.0" src="https://img.shields.io/badge/Lisensi-GPL--3.0-12B5CB?style=for-the-badge"></a>
+
+<a href="../../releases/latest"><img alt="Unduh APK" src="https://img.shields.io/badge/Unduh_APK-rilis_terbaru-12B5CB?style=for-the-badge&logo=github&logoColor=white"></a>
+
+</div>
+
+## Tampilan
+
+<p align="center">
+<img src="docs/splash.png" width="30%" alt="Layar pembuka">&nbsp;
+<img src="docs/masuk.png" width="30%" alt="Layar masuk">
+</p>
+<p align="center"><img src="docs/mode-game.png" width="55%" alt="Panel mode game"><br><sub>Mode game: panel musik melayang dan notifikasi lagu berikutnya</sub></p>
 
 ## Fitur
 
-- Beranda "Untuk Kamu": rekomendasi sesuai selera (genre favorit dominan = beranda dominan genre itu), Daily Mix, rak per genre
-- Pencarian tanpa batas, pencarian lewat lirik, putar dari tautan YouTube
-- Musik di perangkat (semua format audio yang didukung Android)
-- Efek suara: 3D, 8D, reverb, slowed, sped up, equalizer 5 pita, bass booster
-- Profil audio otomatis per perangkat (Bluetooth, berkabel, speaker)
-- Lirik sinkron + terjemahan + geser waktu lirik, loop A-B
-- Unduhan (tersimpan di penyimpanan privat aplikasi, ikut terhapus saat aplikasi dihapus), unduh otomatis lagu disukai (Wi-Fi)
-- Mode offline, rekap musikmu, cadangan dan pemulihan pustaka
-- Streak harian dengan api kartun beranimasi (oranye, biru, ungu, merah, hijau, putih, pelangi) dan api padam saat terlewat
-- Nada (pitch) terpisah dari kecepatan di tab Reverb & Tempo
-- SoundCloud tidak resmi lewat NewPipeExtractor (JitPack), hanya `ServiceList.SoundCloud`: lagu diputar penuh (bukan cuplikan), HLS didukung, bisa diunduh. Artis dan playlist SoundCloud juga bisa dicari (filter Artis / Playlist)
-- Pengaturan > Tentang > Developer: profil dan latar eliojioDev
-- Pengaturan > Log dan galat: crash, galat, dan jejak pemutaran dicatat di perangkat (`AppLog`); bisa dilihat, disalin, atau diunduh sebagai .txt. Alasan proses sebelumnya berakhir (crash / dimatikan sistem karena memori) dibaca dari sistem di Android 11+
-- Label ala Spotify: **E** (eksplisit) dan **SC** (SoundCloud) di daftar lagu, pemutar, dan menu lagu
-- Mode game: panel musik melayang bertema gelap beraksen putih dengan penanda tab cair + notifikasi lagu berikutnya (bola cover jatuh dari atas, memanjang jadi pil judul lagu, kembali jadi bola dan terlempar ke atas; bisa dimatikan di Pengaturan > Mode game)
-- Impor playlist dari Spotify, Apple Music, SoundCloud, dan YouTube Music (atau daftar judul / CSV); API SoundCloud bisa diganti di Pengaturan
+| | Fitur | Isi |
+|:-:|---|---|
+| <img src="docs/ikon-sparkle.svg" width="28" alt=""> | **Untuk Kamu + melvo** | Rekomendasi sesuai selera, Daily Mix, rak per genre. melvo, AI mini di HP, belajar dari lagu yang kamu dengar dan lewati. |
+| <img src="docs/ikon-search.svg" width="28" alt=""> | **Pencarian** | Tanpa batas, lewat lirik, atau dari tautan YouTube. SoundCloud (tidak resmi): lagu penuh, artis, dan playlist. |
+| <img src="docs/ikon-play.svg" width="28" alt=""> | **Now Playing** | Klasik, Layar penuh, Vinyl, Kaca, Poster, dan Imersif. Label E (eksplisit) dan SC (SoundCloud). |
+| <img src="docs/ikon-lyrics.svg" width="28" alt=""> | **Lirik** | Sinkron, terjemahan, geser waktu, dan loop A-B. |
+| <img src="docs/ikon-equalizer.svg" width="28" alt=""> | **Efek suara** | 3D, 8D, reverb, slowed, sped up, nada terpisah dari kecepatan, equalizer 5 pita, bass booster, profil per perangkat. |
+| <img src="docs/ikon-download.svg" width="28" alt=""> | **Offline** | Unduhan, unduh otomatis lagu disukai (Wi-Fi), musik dari perangkat, cadangan pustaka. |
+| <img src="docs/ikon-queue.svg" width="28" alt=""> | **Playlist** | Impor dari Spotify, Apple Music, SoundCloud, YouTube Music, atau daftar judul / CSV. |
+| <img src="docs/ikon-playlist_poster.svg" width="28" alt=""> | **Editor poster** | Buat poster playlist, atur teks, simpan ke Galeri atau jadikan live wallpaper. |
+| <img src="docs/ikon-music_note.svg" width="28" alt=""> | **Mini game** | Tebak musik, puzzle cover, tebak artis, dan tebak cover (aktifkan di Select feature). |
+
+Ada juga mode game, streak harian, rekap musikmu, mode offline, serta log dan galat di Pengaturan.
+
+## Kredit
+
+<img src="docs/logo.png" width="56" alt="Logo Mivio" align="left">
+
+Dibuat oleh **eliojioDev**.<br>API: **InnerTubeX** (YouTube Music) dan **NewPipeExtractor** (SoundCloud, tidak resmi).
+<br clear="left">
 
 ## Build
 
 Workflow `.github/workflows/build.yml` membangun **satu APK rilis** dan menerbitkannya ke halaman **Releases**
-(tag `v<versionName>`). Versi saat ini: 4.9.10.
+(tag `v<versionName>`). Versi saat ini: 4.13.1.
 
 Build lokal: `./gradlew assembleRelease` (JDK 21, Android SDK 37).
 

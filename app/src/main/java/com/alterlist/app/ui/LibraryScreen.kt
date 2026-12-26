@@ -58,9 +58,10 @@ fun LibraryScreen(padding: PaddingValues, onEntry: (Entry) -> Unit) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
 
     var ytPlaylists by remember { mutableStateOf<UiLoad<List<Entry>>>(UiLoad.Idle) }
-    LaunchedEffect(account.mode, tab) {
-        if (account.mode != AccountMode.GOOGLE || tab != 0) return@LaunchedEffect
-        ytPlaylists = UiLoad.Loading
+    val tabActive = LocalTabActive.current
+    LaunchedEffect(account.mode, tab, tabActive) {
+        if (!tabActive || account.mode != AccountMode.GOOGLE || tab != 0) return@LaunchedEffect
+        if (ytPlaylists !is UiLoad.Data<*>) ytPlaylists = UiLoad.Loading
         ytPlaylists =
             try {
                 UiLoad.Data(app.yt.accountPlaylists())

@@ -1,5 +1,6 @@
 package com.alterlist.app.ui
 
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.foundation.Canvas
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -70,6 +71,7 @@ import java.io.File
 private enum class Section(val title: String, @DrawableRes val icon: Int) {
     VISUALY("Visualy", R.drawable.ic_sparkle),
     NOWPLAYING("Now Playing", R.drawable.ic_album), // sub-halaman Visualy, tidak tampil di daftar utama
+    BARTAB("Bar tab", R.drawable.ic_sparkle), // sub-halaman Visualy
     PLAYBACK("Pemutaran", R.drawable.ic_play),
     SOURCES("Sumber musik", R.drawable.ic_music_note),
     AUDIO("Audio", R.drawable.ic_sliders),
@@ -167,7 +169,7 @@ fun SettingsScreen(padding: PaddingValues, onBack: () -> Unit, onLogin: () -> Un
             }
         }
 
-    val parent = if (section == Section.NOWPLAYING) Section.VISUALY else null
+    val parent = if (section == Section.NOWPLAYING || section == Section.BARTAB) Section.VISUALY else null
     BackHandler(enabled = section != null) { section = parent }
     BackHandler(enabled = profileOpen) { profileOpen = false }
     val current = section
@@ -265,6 +267,13 @@ fun SettingsScreen(padding: PaddingValues, onBack: () -> Unit, onLogin: () -> Un
                             onClick = { section = Section.NOWPLAYING },
                         ) { Ic(R.drawable.ic_chevron_right, tint = AlterColors.Sub) }
                     }
+                    item {
+                        SettingRow(
+                            "Bar tab",
+                            value = BAR_STYLES[st.barTab].first,
+                            onClick = { section = Section.BARTAB },
+                        ) { Ic(R.drawable.ic_chevron_right, tint = AlterColors.Sub) }
+                    }
                     item { SettingsHeader("Tema aplikasi") }
                     item {
                         Text(
@@ -277,6 +286,25 @@ fun SettingsScreen(padding: PaddingValues, onBack: () -> Unit, onLogin: () -> Un
                     UiStyle.entries.forEach { style ->
                         item(key = "visualy_" + style.key) {
                             StyleCard(style, selected = st.uiStyle == style.key) { app.settings.setUiStyle(style) }
+                        }
+                    }
+                }
+                Section.BARTAB -> {
+                    BAR_STYLES.forEachIndexed { i, style ->
+                        item(key = "bar_$i") {
+                            var preview by remember { mutableIntStateOf(0) }
+                            val items = listOf(NavSpec("Beranda", R.drawable.ic_home, R.drawable.ic_home_fill), NavSpec("Cari", R.drawable.ic_search, R.drawable.ic_search_fill), NavSpec("Koleksi", R.drawable.ic_library, R.drawable.ic_library_fill), NavSpec("Kamu", R.drawable.ic_user, R.drawable.ic_user))
+                            val supported = barSupported(i)
+                            Column(
+                                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)
+                                    .clip(RoundedCornerShape(20.dp)).background(Color(0xFF141416)),
+                            ) {
+                                Column(Modifier.fillMaxWidth().clickable(enabled = supported) { app.settings.setBarTab(i) }.padding(16.dp)) {
+                                    Text(style.first + if (st.barTab == i) "  •  Dipakai" else "", style = T.title, color = Color.White)
+                                    Text(if (supported) style.second else "Butuh Android 13 atau lebih baru.", style = T.small, color = AlterColors.Sub)
+                                }
+                                if (i != 0) BarPreview(i, preview, { preview = it }, items)
+                            }
                         }
                     }
                 }

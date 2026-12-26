@@ -1,6 +1,7 @@
 package com.alterlist.app.ui
 
 import androidx.annotation.DrawableRes
+import androidx.compose.runtime.collectAsState
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -80,6 +81,12 @@ fun Modifier.skinCard(): Modifier {
 /** Bar navigasi bawah. [selected] = indeks tab aktif, atau -1 bila sedang membuka halaman di atas tab. */
 @Composable
 fun SkinNavBar(items: List<NavSpec>, selected: Int, onSelect: (Int) -> Unit) {
+    // pilihan Visualy > Bar tab; bar bawaan di bawah tidak diubah
+    val barTab = com.alterlist.app.AlterApp.instance.settings.state.collectAsState().value.barTab
+    if (barTab != 0 && barSupported(barTab)) {
+        CustomNav(barTab, items, selected, onSelect)
+        return
+    }
     when (Skin.style) {
         UiStyle.MIVIO -> MivioNav(items, selected, onSelect)
         UiStyle.ALTERLIST -> ClassicNav(items, selected, onSelect)
